@@ -20,3 +20,12 @@ server:
   - tools-call-elicitation
   - elicitation-sep1034-defaults
   - elicitation-sep1330-enums
+
+# Scenarios that run on the stateless targets but make no checks there: they test protocol
+# sessions (Mcp-Session-Id), which the stateless fallback deliberately does not issue. The CLI
+# reports them as "Passed: 0/0" with an INFO/WARNING note. The runner counts them as "not
+# applicable" instead of passed; any other scenario that runs zero checks fails the leg.
+# node-sessionful runs both with real checks.
+not_applicable:
+  - server-sse-multiple-streams
+  - server-session-lifecycle

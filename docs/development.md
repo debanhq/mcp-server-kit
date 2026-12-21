@@ -63,5 +63,9 @@ written to `results/`.
 
 On the two stateless targets (`worker`, `node-stateless`), four 2025-era scenarios that rely on
 server-to-client requests are skipped; `conformance/stateless-unsupported.yaml` explains why.
-The `node-sessionful` target runs them and must pass them. The fixture reads `LEGACY`
+The `node-sessionful` target runs them and must pass them.
+On the same targets, the two session scenarios `server-sse-multiple-streams` and
+`server-session-lifecycle` run zero checks (no sessions to test) and are reported as "not
+applicable". A leg that selects no scenarios, or a scenario or suite run that reports zero
+checks without being listed there, fails, so a changed CLI output format cannot pass as "0/0". The fixture reads `LEGACY`
 (`stateless` or `sessionful`) to pick the mode, and prints it on startup.

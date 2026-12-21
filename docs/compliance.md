@@ -82,11 +82,17 @@ The Pro edition ships its own authorization server covering A6–A10.
 
 `npm run conformance` must pass in CI. Current state (conformance 0.2.0):
 
-| Target           | 2026-07-28 requirements   | 2025-11-25 requirements                          | 2025-06-18 suite |
-| ---------------- | ------------------------- | ------------------------------------------------ | ---------------- |
-| Workers          | all scored scenarios pass | pass, 4 push-style scenarios skipped (see above) | pass, 2 skipped  |
-| Node, stateless  | all scored scenarios pass | pass, 4 push-style scenarios skipped (see above) | pass, 2 skipped  |
-| Node, sessionful | —                         | all pass                                         | all pass         |
+| Target           | 2026-07-28 requirements   | 2025-11-25 requirements                                                                            | 2025-06-18 suite                                                                                |
+| ---------------- | ------------------------- | -------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Workers          | all scored scenarios pass | 25 pass with checks; 4 push-style skipped; `server-sse-multiple-streams` not applicable (0 checks) | 24 pass with checks; 2 push-style skipped; `server-session-lifecycle` not applicable (0 checks) |
+| Node, stateless  | all scored scenarios pass | 25 pass with checks; 4 push-style skipped; `server-sse-multiple-streams` not applicable (0 checks) | 24 pass with checks; 2 push-style skipped; `server-session-lifecycle` not applicable (0 checks) |
+| Node, sessionful | —                         | all pass                                                                                           | all pass                                                                                        |
+
+On the stateless targets, two session scenarios run but make no checks, because the stateless
+fallback issues no `Mcp-Session-Id` (the CLI prints `Passed: 0/0`). The runner lists them as
+"not applicable" (`not_applicable` in `conformance/stateless-unsupported.yaml`); any other
+scenario or leg that runs zero checks, or a leg that selects no scenarios, fails.
+`node-sessionful` runs both with real checks.
 
 The `tasks` extension scenarios (`io.modelcontextprotocol/tasks`) are not implemented; they are
 optional, run for visibility and not scored by the 2026-07-28 requirement set.

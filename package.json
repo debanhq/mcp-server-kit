@@ -21,7 +21,7 @@
     "build:node": "esbuild src/node.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/node.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
     "build:worker": "wrangler deploy --dry-run --outdir dist/worker",
     "deploy": "wrangler deploy",
-    "dev:auth": "tsx scripts/dev-auth.ts",
+    "dev:auth": "node --env-file-if-exists=.env --import tsx scripts/dev-auth.ts",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",
     "format": "biome format --write .",

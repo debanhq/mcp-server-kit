@@ -33,7 +33,7 @@ export const envSchema = z.object({
   AUTH_JWKS_URL: httpUrl.optional(),
   /**
    * Inline JWKS JSON (public keys only). Takes precedence over `AUTH_JWKS_URL`; meant for local
-   * development with `npm run dev:token` and for tests.
+   * development with `npm run dev:auth -- init` / `npm run dev:auth -- token` and for tests.
    */
   AUTH_JWKS: z.string().optional(),
   /** Authorization servers advertised in the protected resource metadata. Defaults to the issuer. */

@@ -6,6 +6,7 @@
  *   npm run dev:auth -- token                # mint a 1h token for sub=dev-user with all scopes
  *   npm run dev:auth -- token --sub alice --scope "notes:read" --ttl 600
  *
+ * `npm run dev:auth` loads `.env`, so `token` uses your MCP_SERVER_URL (audience) and AUTH_ISSUER.
  * Never use these keys or tokens outside local development.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'

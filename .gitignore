@@ -26,3 +26,6 @@ results/
 
 # local development keys (npm run dev:auth)
 .dev/
+
+# local agent settings
+.claude/settings.local.json

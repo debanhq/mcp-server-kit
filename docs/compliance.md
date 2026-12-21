@@ -33,8 +33,12 @@ Checked by: `npm test` (Vitest, `tests/`) and `npm run conformance`
 | `Mcp-Session-Id`, GET stream, DELETE                                 |          —          |       —        |          ✅          |
 | Multiple instances                                                   |         ✅          |       ✅       | sticky sessions only |
 
-¹ The reply to a pushed request arrives as a separate HTTP request, and Workers do not let one
-request settle work owned by another. 2026-07-28 clients are not affected: the protocol replaced
+¹ **Not supported on Workers; supported on Node.** Four 2025-era conformance scenarios depend
+on it: `tools-call-sampling`, `tools-call-elicitation`, `elicitation-sep1034-defaults` and
+`elicitation-sep1330-enums`. Reason: the client answers a pushed request with a separate HTTP
+POST, and the Workers runtime does not let one request settle a promise owned by another
+request, so the tool call that is waiting for the answer never completes. The Node target passes
+all four scenarios in both the stateless and the sessionful legacy mode. 2026-07-28 clients are not affected: the protocol replaced
 these requests with `input_required` results, which pass on Workers
 (`input-required-result-*` scenarios). Listed in `conformance/worker-unsupported.yaml`.
 

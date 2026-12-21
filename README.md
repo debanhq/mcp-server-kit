@@ -21,7 +21,8 @@ ChatGPT, Cursor or VS Code call your server on behalf of their users.
   `ttlMs` / `cacheScope` cache hints, deterministic `tools/list`, SSE with keep-alives and
   `X-Accel-Buffering: no`, client disconnect = cancellation.
 - **Older clients keep working**: 2025-11-25 and 2025-06-18 clients (initialize handshake) are
-  served by a stateless fallback everywhere, or with real protocol sessions on Node.
+  served by a stateless fallback everywhere, or with real protocol sessions on Node. One
+  exception on Workers, see [Compatibility of 2025-era clients](#compatibility-of-2025-era-clients).
 - **OAuth 2.1 resource server**: RFC 9728 protected resource metadata, `401` challenges with
   `resource_metadata` and `scope`, local JWT verification (signature, `iss`, `exp`, and `aud`
   bound to the server's canonical URI per RFC 8707), per-tool scopes with `403
@@ -103,15 +104,24 @@ needed to charge for an MCP server is in preparation.
 | Landing and pricing page templates                                                                                                    |           —           | ✅  |
 | 12 months of updates that track new MCP spec revisions, with a client compatibility matrix                                            |           —           | ✅  |
 
-Planned Pro pricing (one-time, includes 12 months of updates):
+A Pro edition is coming soon.
 
-| Plan           | Price                | For                                                        |
-| -------------- | -------------------- | ---------------------------------------------------------- |
-| Solo           | $149 ($99 at launch) | 1 developer, unlimited products                            |
-| Team / Agency  | $299                 | Up to 5 developers, client projects allowed                |
-| Update renewal | $79 / year, optional | Another year of updates; the code keeps working without it |
+## Compatibility of 2025-era clients
 
-**Pro: coming soon.**
+| Feature for 2025-11-25 / 2025-06-18 clients                                        | Cloudflare Workers | Node |
+| ---------------------------------------------------------------------------------- | :----------------: | :--: |
+| initialize, tools, resources, prompts, completion, logging, progress               |         ✅         |  ✅  |
+| Server-initiated `sampling/createMessage` and `elicitation/create` pushed over SSE |         ❌         |  ✅  |
+
+**Not supported on Workers:** the four 2025-era conformance scenarios that rely on the server
+pushing a request to the client (`tools-call-sampling`, `tools-call-elicitation`,
+`elicitation-sep1034-defaults`, `elicitation-sep1330-enums`). In the 2025 protocol the client
+answers such a request with a separate HTTP POST, and the Workers runtime does not let one
+request settle a promise that belongs to another request, so the waiting tool call can never
+complete. The Node target supports and passes all four, with both the stateless fallback and
+`LEGACY_CLIENTS=sessionful`. 2026-07-28 clients are not affected on either target: the current
+protocol replaced server-pushed requests with `input_required` results, which pass on Workers.
+Details: [docs/compliance.md](docs/compliance.md#t8-older-clients).
 
 ## Deployment
 

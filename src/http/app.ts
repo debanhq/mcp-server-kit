@@ -113,7 +113,9 @@ export function createMcpApp(options: McpAppOptions): McpApp {
   const mcpPath = options.resourceUrl.pathname
   const legacy = options.legacy ?? 'stateless'
   const sessionful = typeof legacy === 'object' ? legacy : undefined
-  const onError = options.onError ?? ((error: Error) => console.error('[mcp]', error))
+  // Rejected requests (bad headers, unsupported versions...) are reported here too, so log the
+  // message only; pass `onError` to forward errors to your monitoring.
+  const onError = options.onError ?? ((error: Error) => console.warn(`[mcp] ${error.message}`))
 
   const mcp = createMcpHandler(options.serverFactory, {
     legacy: legacy === 'reject' || sessionful ? 'reject' : 'stateless',

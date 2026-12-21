@@ -14,8 +14,9 @@ MCP client ──(1) POST /mcp, no token─────────────�
 
 ## What the server checks
 
-On every request except an anonymous `server/discover` (allowed so clients can learn what the
-server supports before signing in):
+On every request except an anonymous `server/discover` (allowed without an `Authorization`
+header so clients can learn what the server supports before signing in; if the header is
+present, the token is verified like on any other request and an invalid one gets `401`):
 
 1. `Authorization: Bearer <token>` header (tokens in query strings are ignored).
 2. JWT signature against the authorization server's JWKS; `none` and HMAC algorithms refused.

@@ -90,6 +90,42 @@ describe('A2: 401 challenge', () => {
   })
 })
 
+describe('anonymous server/discover', () => {
+  it('works without an Authorization header', async () => {
+    const response = await app.app.fetch(rpcRequest('server/discover'))
+    expect(response.status).toBe(200)
+  })
+
+  it.each<[string, () => Promise<string>]>([
+    ['expired', () => mintToken(keys, { expiresIn: Math.floor(Date.now() / 1000) - 120 })],
+    ['forged', async () => mintToken(keys, { key: (await generateKeyPair('ES256')).privateKey })],
+    [
+      'issued for another resource',
+      () => mintToken(keys, { audience: 'https://other.example/mcp' }),
+    ],
+  ])('rejects a token that is %s with 401 instead of ignoring it', async (_name, makeToken) => {
+    const response = await app.app.fetch(
+      rpcRequest('server/discover', {}, { token: await makeToken() }),
+    )
+    expect(response.status).toBe(401)
+    expect(challengeOf(response)).toContain('error="invalid_token"')
+  })
+
+  it('rejects a malformed Authorization header with 401', async () => {
+    const response = await app.app.fetch(
+      rpcRequest('server/discover', {}, { headers: { authorization: 'Basic abc' } }),
+    )
+    expect(response.status).toBe(401)
+  })
+
+  it('accepts a valid token', async () => {
+    const response = await app.app.fetch(
+      rpcRequest('server/discover', {}, { token: await mintToken(keys) }),
+    )
+    expect(response.status).toBe(200)
+  })
+})
+
 describe('A3: token validation', () => {
   it.each<[string, () => Promise<string>]>([
     ['wrong audience', () => mintToken(keys, { audience: 'https://other.example/mcp' })],

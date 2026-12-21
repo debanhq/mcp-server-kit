@@ -90,8 +90,11 @@ function jsonRpcError(
  * the server supports before authorizing. Only a single, well-formed discover request that also
  * declares itself in the `Mcp-Method` header qualifies — the SDK then re-validates the header
  * against the body (`-32020` on mismatch), so the header cannot smuggle another method.
+ * A request that does carry an `Authorization` header is always verified: an invalid, expired
+ * or foreign token gets `401` even on discover, never silently treated as anonymous.
  */
 function isAnonymousDiscover(request: Request, body: unknown): boolean {
+  if (request.headers.has('authorization')) return false
   if (request.headers.get('mcp-method') !== 'server/discover') return false
   return (
     typeof body === 'object' &&

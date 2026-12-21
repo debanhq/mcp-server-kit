@@ -32,6 +32,15 @@ Failures answer `401 invalid_token` with a `WWW-Authenticate` challenge that car
 `403 insufficient_scope` listing **all** scopes that operation needs, so the client can step up
 once.
 
+If the authorization server's JWKS cannot be loaded (network error, timeout, non-200 answer,
+invalid JSON), the server answers **`503 Service Unavailable`** with `Retry-After: 30` and
+`{"error":"temporarily_unavailable"}`, and **no** `WWW-Authenticate` header. The token may be
+perfectly valid; a `401` would make clients discard it and restart the OAuth flow, which cannot
+help during an identity provider outage. `503` marks it as a temporary server-side failure that
+is safe to retry (RFC 9110 §15.6.4); the error code is the one OAuth 2.0 uses for the same
+situation (RFC 6749 §4.1.2.1). A token whose `kid` is not in a successfully loaded key set is
+still `401 invalid_token`.
+
 ## Scopes
 
 Defined in `src/auth/scopes.ts`:

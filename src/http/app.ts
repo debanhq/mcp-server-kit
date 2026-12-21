@@ -7,6 +7,8 @@ import {
   isLegacyRequest,
   type McpHttpHandler,
   type McpServerFactory,
+  OAuthError,
+  OAuthErrorCode,
   type OAuthTokenVerifier,
   verifyBearerToken,
 } from '@modelcontextprotocol/server'
@@ -176,6 +178,15 @@ export function createMcpApp(options: McpAppOptions): McpApp {
         resourceMetadataUrl: metadataUrl,
       })
     } catch (error) {
+      if (error instanceof OAuthError && error.code === OAuthErrorCode.TemporarilyUnavailable) {
+        // The authorization server's keys could not be loaded: a retryable server-side outage.
+        // No WWW-Authenticate challenge, so clients keep their token and retry later.
+        onError(error)
+        return new Response(
+          JSON.stringify({ error: error.code, error_description: error.message }),
+          { status: 503, headers: { 'content-type': 'application/json', 'retry-after': '30' } },
+        )
+      }
       return bearerAuthChallengeResponse(error, {
         requiredScopes: [...auth.scopesSupported],
         resourceMetadataUrl: metadataUrl,

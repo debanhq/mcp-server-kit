@@ -47,7 +47,9 @@ export function createJwtVerifier(options: JwtVerifierOptions): OAuthTokenVerifi
   if (options.jwks) {
     keys = createLocalJWKSet(options.jwks)
   } else if (options.jwksUrl) {
-    keys = createRemoteJWKSet(options.jwksUrl, { timeoutDuration: 5000, cooldownDuration: 30_000 })
+    keys = keySetUnavailableOnFailure(
+      createRemoteJWKSet(options.jwksUrl, { timeoutDuration: 5000, cooldownDuration: 30_000 }),
+    )
   } else {
     throw new Error('Either jwks or jwksUrl is required')
   }
@@ -81,10 +83,38 @@ export function createJwtVerifier(options: JwtVerifierOptions): OAuthTokenVerifi
   }
 }
 
-function toOAuthError(error: unknown): OAuthError {
-  if (error instanceof errors.JWKSTimeout || error instanceof errors.JOSENotSupported) {
-    return new OAuthError(OAuthErrorCode.ServerError, 'Unable to verify access token')
+/**
+ * Thrown when the authorization server's key set cannot be fetched (network error, timeout,
+ * non-200 answer, invalid JSON). This is an outage on the server side, not a bad token, so it
+ * maps to `temporarily_unavailable` (HTTP 503) instead of `invalid_token` (HTTP 401): a 401
+ * would make clients throw away a valid token and restart authorization.
+ */
+export class KeySetUnavailableError extends OAuthError {
+  constructor(cause: unknown) {
+    super(OAuthErrorCode.TemporarilyUnavailable, 'Authorization server keys are unavailable')
+    this.cause = cause
   }
+}
+
+function keySetUnavailableOnFailure(getKey: JWTVerifyGetKey): JWTVerifyGetKey {
+  return async (header, token) => {
+    try {
+      return await getKey(header, token)
+    } catch (error) {
+      // No (or several) keys matching the token's `kid`: the key set loaded fine, the token is bad.
+      if (
+        error instanceof errors.JWKSNoMatchingKey ||
+        error instanceof errors.JWKSMultipleMatchingKeys
+      ) {
+        throw error
+      }
+      throw new KeySetUnavailableError(error)
+    }
+  }
+}
+
+function toOAuthError(error: unknown): OAuthError {
+  if (error instanceof OAuthError) return error
   if (error instanceof errors.JWTExpired) {
     return new OAuthError(OAuthErrorCode.InvalidToken, 'Token has expired')
   }

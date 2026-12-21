@@ -1,6 +1,6 @@
 import { createJwtVerifier } from '../auth/jwt-verifier.ts'
 import { BASIC_SCOPES } from '../auth/scopes.ts'
-import type { AppConfig } from '../config.ts'
+import { type AppConfig, ConfigError } from '../config.ts'
 import { createServerFactory, SERVER_INFO, type ServerDeps } from '../mcp/server.ts'
 import { createMcpApp, type McpApp } from './app.ts'
 import { createSessionfulLegacyHandler } from './legacy-sessions.ts'
@@ -28,7 +28,7 @@ export function buildApp({
   })
 
   if (config.legacyClients === 'sessionful' && !allowSessionful) {
-    throw new Error('LEGACY_CLIENTS=sessionful is only supported on the Node target')
+    throw new ConfigError('LEGACY_CLIENTS=sessionful is only supported on the Node target')
   }
 
   return createMcpApp({

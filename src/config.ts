@@ -126,7 +126,15 @@ export class ConfigError extends Error {
   override name = 'ConfigError'
 }
 
-export function loadConfig(source: Record<string, unknown>): AppConfig {
+export interface LoadConfigOptions {
+  /** Target runtime. On `workers`, options that need shared process memory are refused. */
+  runtime?: 'node' | 'workers'
+}
+
+export function loadConfig(
+  source: Record<string, unknown>,
+  options: LoadConfigOptions = {},
+): AppConfig {
   const result = envSchema.safeParse(source)
   if (!result.success) {
     const details = result.error.issues
@@ -135,6 +143,11 @@ export function loadConfig(source: Record<string, unknown>): AppConfig {
     throw new ConfigError(`Invalid environment:\n${details}`)
   }
   const env = result.data
+  if (env.LEGACY_CLIENTS === 'sessionful' && options.runtime === 'workers') {
+    throw new ConfigError(
+      'Invalid environment:\n  LEGACY_CLIENTS: LEGACY_CLIENTS=sessionful keeps sessions in memory and is only supported on the Node target; use stateless or reject on Workers',
+    )
+  }
   const resourceUrl = canonicalResourceUrl(env.MCP_SERVER_URL)
   const issuer = env.AUTH_ISSUER
 

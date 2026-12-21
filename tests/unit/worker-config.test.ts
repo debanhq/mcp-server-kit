@@ -32,6 +32,14 @@ describe('checkWorkerConfig', () => {
     expect(checkWorkerConfig(broken).join('\n')).toMatch(/must use https/)
   })
 
+  it('rejects LEGACY_CLIENTS=sessionful, which needs shared memory (Node only)', () => {
+    const sessionful = ready.replace(
+      '"AUTH_ISSUER": "https://login.acme.dev/",',
+      '"AUTH_ISSUER": "https://login.acme.dev/", "LEGACY_CLIENTS": "sessionful",',
+    )
+    expect(checkWorkerConfig(sessionful).join('\n')).toMatch(/LEGACY_CLIENTS=sessionful/)
+  })
+
   it('reads [env] overrides', () => {
     const withEnv = ready.replace(
       '"name": "x",',

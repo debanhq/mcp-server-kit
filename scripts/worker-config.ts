@@ -54,7 +54,7 @@ export function checkWorkerConfig(wranglerJsonc: string, env?: string): string[]
 
   const problems: string[] = []
   try {
-    loadConfig(vars)
+    loadConfig(vars, { runtime: 'workers' })
   } catch (error) {
     if (!(error instanceof ConfigError)) throw error
     problems.push(

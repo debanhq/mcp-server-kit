@@ -31,7 +31,8 @@ issued tokens.
    ```
 
    `npm run deploy` first runs `npm run check:worker-config`, which validates `vars` with the
-   same parser as the Worker and refuses template placeholders and a missing KV id (variables
+   same parser as the Worker and refuses template placeholders, a missing KV id and
+   `LEGACY_CLIENTS=sessionful` (Node only) (variables
    stored as secrets are not visible to it; a Worker whose configuration is still invalid answers
    `500 server_misconfigured` and logs the reason, see `npx wrangler tail`).
 

@@ -15,7 +15,7 @@ let cached: { env: WorkerEnv; app: McpApp; config: AppConfig } | undefined
 function appFor(env: WorkerEnv): McpApp {
   // Workers reuse isolates between requests: build once per environment object.
   if (cached?.env !== env) {
-    const config = loadConfig(env)
+    const config = loadConfig(env, { runtime: 'workers' })
     const app = buildApp({ config, notes: new KvNotesStore(env.NOTES) })
     cached = { env, app, config }
   }

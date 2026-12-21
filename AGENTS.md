@@ -19,6 +19,7 @@ npm run lint           # Biome (lint + format check). Auto-fix: npm run lint:fix
 npm run typecheck      # tsc --noEmit (TypeScript 7, strict)
 npm test               # Vitest unit + integration
 npm run conformance    # official MCP conformance suite on Workers and Node
+npm run check:worker-config   # validate wrangler.jsonc (run by npm run deploy)
 npm run check          # everything CI runs
 ```
 
@@ -39,6 +40,8 @@ src/mcp/tools/               one file per tool family
 src/storage/                 storage interfaces + memory/KV implementations
 tests/unit  tests/integration  tests/helpers.ts
 conformance/                 fixture.ts (scenario tools), everything-server.ts (Node), worker.ts, run.ts
+scripts/                     dev-auth.ts, check-worker-config.ts (+ worker-config.ts)
+schemas/                     vendored MCP Registry server.json schema (do not reformat)
 ```
 
 ## Rules
@@ -54,9 +57,12 @@ conformance/                 fixture.ts (scenario tools), everything-server.ts (
 - **Authorization:**
   - User identity comes only from `ctx.http?.authInfo` (`subjectOf()`), never from tool arguments.
   - Key per-user data by that id; ids returned to clients come from `newHandle()`.
-  - Protect tools with `scopeChallenge: requireScopes(...)`; new scopes go in `src/auth/scopes.ts`.
+  - Protect tools with `scopeChallenge: requireScopes(...)`; new scopes go in `src/auth/scopes.ts`
+    (`SUPPORTED_SCOPES`; add to `BASIC_SCOPES` only what most users need on first sign-in).
   - Never forward the client's access token upstream, never relax the audience check, never
-    accept HMAC or `none` JWTs.
+    accept HMAC or `none` JWTs. A JWKS/metadata outage is `503`, never `401`.
+  - Tools that need user input return `inputRequired(...)`; never call `ctx.mcpReq.elicitInput()`
+    or `requestSampling()`.
 - **Tools:** zod `inputSchema`, `outputSchema` when returning `structuredContent`, annotations,
   `isError: true` for expected failures, pass `ctx.mcpReq.signal` to long operations. See
   `docs/adding-tools.md`.

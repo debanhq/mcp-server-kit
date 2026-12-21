@@ -1,0 +1,55 @@
+{
+  "name": "mcp-server-kit",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Open-source template for building, securing and deploying remote MCP servers (MCP 2026-07-28, OAuth 2.1 resource server) on Cloudflare Workers and Node.",
+  "license": "MIT",
+  "author": "Mvoties",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/mvoties/mcp-server-kit.git"
+  },
+  "mcpName": "io.github.mvoties/mcp-server-kit",
+  "type": "module",
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "scripts": {
+    "dev": "node --env-file-if-exists=.env --import tsx --watch src/node.ts",
+    "dev:worker": "wrangler dev",
+    "start": "node --env-file-if-exists=.env dist/node.mjs",
+    "build:node": "esbuild src/node.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/node.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
+    "build:worker": "wrangler deploy --dry-run --outdir dist/worker",
+    "deploy": "wrangler deploy",
+    "dev:auth": "tsx scripts/dev-auth.ts",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "format": "biome format --write .",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "conformance": "tsx conformance/run.ts",
+    "check": "npm run lint && npm run typecheck && npm test && npm run conformance",
+    "build": "npm run build:node"
+  },
+  "dependencies": {
+    "@hono/node-server": "^2.1.13",
+    "@modelcontextprotocol/hono": "^2.0.2",
+    "@modelcontextprotocol/server": "^2.6.0",
+    "hono": "^4.13.27",
+    "jose": "^6.3.1",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@cloudflare/workers-types": "^5.20261217.1",
+    "@modelcontextprotocol/client": "^2.6.0",
+    "@modelcontextprotocol/conformance": "^0.2.0",
+    "@types/node": "^22.20.8",
+    "esbuild": "^0.28.2",
+    "tsx": "^4.23.16",
+    "typescript": "^7.1.2",
+    "vitest": "^5.1.2",
+    "wrangler": "^4.176.1"
+  }
+}

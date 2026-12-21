@@ -54,6 +54,8 @@ export const envSchema = z.object({
    * `stateless` (default, works everywhere), `sessionful` (Node only, single instance) or `reject`.
    */
   LEGACY_CLIENTS: z.enum(['stateless', 'sessionful', 'reject']).default('stateless'),
+  /** Human-readable documentation of this server, advertised as `resource_documentation` (RFC 9728). */
+  RESOURCE_DOCUMENTATION_URL: httpUrl.optional(),
   /** Base URL of the weather API used by the `get_weather` example tool. */
   WEATHER_API_URL: httpUrl.default('https://api.open-meteo.com'),
   /** Base URL of the geocoding API used by the `get_weather` example tool. */
@@ -77,6 +79,7 @@ export interface AppConfig {
   allowedHosts: string[]
   allowedOrigins: string[]
   legacyClients: 'stateless' | 'sessionful' | 'reject'
+  documentationUrl?: string
   weatherApiUrl: string
   geocodingApiUrl: string
 }
@@ -166,6 +169,7 @@ export function loadConfig(source: Record<string, unknown>): AppConfig {
     ]),
     allowedOrigins: unique(env.ALLOWED_ORIGINS),
     legacyClients: env.LEGACY_CLIENTS,
+    ...(env.RESOURCE_DOCUMENTATION_URL ? { documentationUrl: env.RESOURCE_DOCUMENTATION_URL } : {}),
     weatherApiUrl: env.WEATHER_API_URL,
     geocodingApiUrl: env.GEOCODING_API_URL,
   }

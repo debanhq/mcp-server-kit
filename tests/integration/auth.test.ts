@@ -49,6 +49,28 @@ describe('A1: protected resource metadata (RFC 9728)', () => {
   )
 })
 
+describe('A1: optional metadata fields', () => {
+  it('advertises resource_documentation from RESOURCE_DOCUMENTATION_URL', async () => {
+    const documented = createTestApp(keys, {
+      RESOURCE_DOCUMENTATION_URL: 'https://docs.example.test/mcp',
+    })
+    const response = await documented.app.fetch(
+      new Request('https://mcp.example.test/.well-known/oauth-protected-resource/mcp'),
+    )
+    expect(await response.json()).toMatchObject({
+      resource_documentation: 'https://docs.example.test/mcp',
+      resource_name: 'MCP Server Kit example server',
+    })
+  })
+
+  it('omits resource_documentation by default', async () => {
+    const response = await app.app.fetch(
+      new Request('https://mcp.example.test/.well-known/oauth-protected-resource/mcp'),
+    )
+    expect(await response.json()).not.toHaveProperty('resource_documentation')
+  })
+})
+
 describe('A2: 401 challenge', () => {
   it('points to the metadata and lists scopes when the token is missing', async () => {
     const response = await app.app.fetch(rpcRequest('tools/list'))

@@ -37,6 +37,7 @@ export function buildApp({
     allowedHosts: config.allowedHosts,
     allowedOrigins: config.allowedOrigins,
     resourceName: SERVER_INFO.title,
+    ...(config.documentationUrl ? { documentationUrl: config.documentationUrl } : {}),
     auth: {
       verifier: createJwtVerifier({
         issuer: config.auth.issuer,

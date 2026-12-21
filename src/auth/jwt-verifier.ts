@@ -39,9 +39,11 @@ export interface JwtVerifierOptions {
  * Local JWT access-token verification for the MCP resource server (OAuth 2.1 §5.2).
  *
  * Checks, in order: signature against the authorization server's JWKS, `iss`, `aud` (must
- * contain this server's canonical URI), `exp`/`nbf`, and presence of `sub`. The resulting
- * {@link AuthInfo} carries the RFC 8707 `resource` so the SDK's `expectedResource` comparison
- * applies a second, independent audience check.
+ * contain this server's canonical URI), `exp`/`nbf`, and presence of `sub`. The audience check
+ * here is the one that matters: the resulting {@link AuthInfo} reports the configured
+ * `resource`, so the SDK's `expectedResource` comparison in the HTTP layer compares the
+ * configuration with itself and always passes. It is kept only because the SDK requires
+ * `AuthInfo.resource` when `expectedResource` is set; do not rely on it as a second check.
  */
 export function createJwtVerifier(options: JwtVerifierOptions): OAuthTokenVerifier {
   const algorithms = options.algorithms.filter((alg) => alg !== 'none' && !alg.startsWith('HS'))

@@ -154,7 +154,13 @@ export function loadConfig(source: Record<string, unknown>): AppConfig {
       algorithms: env.AUTH_ALGORITHMS.length > 0 ? env.AUTH_ALGORITHMS : DEFAULT_ALGORITHMS,
       clockToleranceSeconds: env.AUTH_CLOCK_TOLERANCE_SECONDS,
     },
-    allowedHosts: unique([resourceUrl.hostname, ...env.ALLOWED_HOSTS]),
+    // A local MCP_SERVER_URL accepts every loopback name, so http://127.0.0.1:8787/mcp works
+    // when the URL says localhost (and vice versa).
+    allowedHosts: unique([
+      resourceUrl.hostname,
+      ...(isLoopback(resourceUrl.hostname) ? LOOPBACK_HOSTS : []),
+      ...env.ALLOWED_HOSTS,
+    ]),
     allowedOrigins: unique(env.ALLOWED_ORIGINS),
     legacyClients: env.LEGACY_CLIENTS,
     weatherApiUrl: env.WEATHER_API_URL,
@@ -162,8 +168,10 @@ export function loadConfig(source: Record<string, unknown>): AppConfig {
   }
 }
 
+const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]']
+
 export function isLoopback(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
+  return LOOPBACK_HOSTS.includes(hostname)
 }
 
 function unique(values: string[]): string[] {

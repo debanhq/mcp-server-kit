@@ -56,3 +56,17 @@ describe('loadConfig', () => {
     expect(() => loadConfig({ ...base, AUTH_JWKS: jwks })).toThrow(/public keys/)
   })
 })
+
+describe('loopback hosts', () => {
+  it('accepts every loopback name when MCP_SERVER_URL is local', () => {
+    const config = loadConfig({
+      MCP_SERVER_URL: 'http://localhost:8787/mcp',
+      AUTH_ISSUER: 'http://localhost:8787/dev-issuer',
+    })
+    expect(config.allowedHosts).toEqual(expect.arrayContaining(['localhost', '127.0.0.1', '[::1]']))
+  })
+
+  it('does not add loopback names for a public MCP_SERVER_URL', () => {
+    expect(loadConfig(base).allowedHosts).toEqual(['mcp.example.com'])
+  })
+})

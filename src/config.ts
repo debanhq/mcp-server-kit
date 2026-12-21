@@ -31,7 +31,7 @@ export const envSchema = z.object({
   AUTH_ISSUER: httpUrl,
   /**
    * JWKS endpoint of the authorization server. When unset, `jwks_uri` is discovered from the
-   * issuer's OpenID Connect discovery document or RFC 8414 metadata.
+   * issuer's RFC 8414 or OpenID Connect discovery metadata, in the order the MCP spec prescribes.
    */
   AUTH_JWKS_URL: httpUrl.optional(),
   /**

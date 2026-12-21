@@ -97,10 +97,13 @@ Typical settings:
 | Okta               | your authorization server issuer                                 | API audience = `MCP_SERVER_URL`                    | Use a custom authorization server (the org server's tokens are not meant for your APIs).                                                                                                                                                                                                                                                                                                                  |
 | Microsoft Entra ID | see notes                                                        | see notes                                          | **Not supported as is.** v2.0 access tokens for your own API carry the application (client) ID, a GUID, in `aud`, which never equals `MCP_SERVER_URL`, so they are refused. v1.0 tokens (`accessTokenAcceptedVersion` 1) carry the Application ID URI instead; set that URI to `MCP_SERVER_URL` and `AUTH_ISSUER=https://sts.windows.net/<tenant-id>/`. Verify against Microsoft's current documentation. |
 
-`AUTH_JWKS_URL` is optional: without it the server reads `jwks_uri` from
-`<AUTH_ISSUER>/.well-known/openid-configuration`, falling back to RFC 8414 metadata
-(`/.well-known/oauth-authorization-server<issuer path>`), and only accepts metadata whose
-`issuer` equals `AUTH_ISSUER`. Set it if your provider publishes neither.
+`AUTH_JWKS_URL` is optional: without it the server reads `jwks_uri` from the issuer metadata,
+trying the URLs in the order the MCP authorization spec prescribes for clients: RFC 8414
+`/.well-known/oauth-authorization-server` first, then OpenID Connect
+`/.well-known/openid-configuration` (for an issuer with a path such as
+`https://idp.example.com/realms/acme`: RFC 8414 path-inserted, OIDC path-inserted, then
+`<issuer>/.well-known/openid-configuration`). It only accepts metadata whose `issuer` equals
+`AUTH_ISSUER`. Set `AUTH_JWKS_URL` if your provider publishes neither.
 
 ## Calling other APIs from a tool
 

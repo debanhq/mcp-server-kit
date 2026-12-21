@@ -129,14 +129,18 @@ describe('scopesOf', () => {
 })
 
 describe('metadataUrls', () => {
-  it('lists OIDC discovery first, then RFC 8414 with the issuer path inserted', () => {
+  it('follows the MCP discovery order for an issuer with a path', () => {
     expect(metadataUrls('https://idp.example.com/realms/acme').map(String)).toEqual([
-      'https://idp.example.com/realms/acme/.well-known/openid-configuration',
       'https://idp.example.com/.well-known/oauth-authorization-server/realms/acme',
+      'https://idp.example.com/.well-known/openid-configuration/realms/acme',
+      'https://idp.example.com/realms/acme/.well-known/openid-configuration',
     ])
+  })
+
+  it('tries RFC 8414 first for an issuer without a path', () => {
     expect(metadataUrls('https://tenant.auth0.com/').map(String)).toEqual([
-      'https://tenant.auth0.com/.well-known/openid-configuration',
       'https://tenant.auth0.com/.well-known/oauth-authorization-server',
+      'https://tenant.auth0.com/.well-known/openid-configuration',
     ])
   })
 })

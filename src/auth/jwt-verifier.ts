@@ -25,7 +25,7 @@ export interface JwtVerifierOptions {
   resource: URL
   /**
    * Remote JWKS endpoint of the authorization server. When neither this nor `jwks` is set, the
-   * endpoint is discovered from the issuer's metadata (see `discoverJwksUri`).
+   * endpoint is discovered from the issuer's metadata (see `metadataUrls`, `discoverJwksUri`).
    */
   jwksUrl?: URL
   /** Inline public JWKS (local development and tests). Takes precedence over `jwksUrl`. */
@@ -124,16 +124,26 @@ const REMOTE_JWKS_OPTIONS = { timeoutDuration: 5000, cooldownDuration: 30_000 }
 const DISCOVERY_TIMEOUT_MS = 5000
 
 /**
- * Well-known metadata URLs for an issuer, in the order clients try them: OpenID Connect
- * discovery (`<issuer>/.well-known/openid-configuration`), then RFC 8414 with the issuer path
- * inserted after the well-known prefix.
+ * Well-known metadata URLs for an issuer, in the order the MCP authorization spec tells clients
+ * to try them (authorization server discovery):
+ * - issuer without a path: RFC 8414 `/.well-known/oauth-authorization-server`, then OpenID
+ *   Connect `/.well-known/openid-configuration`;
+ * - issuer with a path: RFC 8414 with the path inserted, OpenID Connect with the path inserted,
+ *   then OpenID Connect with the path appended.
  */
 export function metadataUrls(issuer: string): URL[] {
   const url = new URL(issuer)
   const path = url.pathname.replace(/\/$/, '')
+  if (path === '') {
+    return [
+      new URL(`${url.origin}/.well-known/oauth-authorization-server`),
+      new URL(`${url.origin}/.well-known/openid-configuration`),
+    ]
+  }
   return [
-    new URL(`${url.origin}${path}/.well-known/openid-configuration`),
     new URL(`${url.origin}/.well-known/oauth-authorization-server${path}`),
+    new URL(`${url.origin}/.well-known/openid-configuration${path}`),
+    new URL(`${url.origin}${path}/.well-known/openid-configuration`),
   ]
 }
 

@@ -82,30 +82,77 @@ authorization server. To debug interactively, see [Testing with MCP Inspector](d
 
 ## Free vs Pro
 
-This repository is the free, open-source edition. A paid **Pro** edition that adds the parts
-needed to charge for an MCP server is in preparation.
+This repository is the free, open-source edition: a complete, deployable MCP server with OAuth
+2.1 resource-server authorization. **Pro** is the commercial edition, built on this exact
+codebase (and kept in sync with it), and adds what you need to run an MCP server as a paid
+product: your own authorization server, API keys, metering, quotas, billing and dashboards.
 
-|                                                                                                                                       | Free (this repo, MIT) | Pro |
-| ------------------------------------------------------------------------------------------------------------------------------------- | :-------------------: | :-: |
-| Streamable HTTP on MCP 2026-07-28, compatible with 2025-11-25 / 2025-06-18 clients                                                    |          ✅           | ✅  |
-| Example tools, conventions and tests for writing new tools                                                                            |          ✅           | ✅  |
-| OAuth 2.1 resource server: metadata, 401/403 challenges, JWT + audience checks, per-tool scopes                                       |          ✅           | ✅  |
-| Configuration examples for external identity providers (Auth0, WorkOS, Clerk, Keycloak…)                                              |          ✅           | ✅  |
-| Cloudflare Workers and Node (Hono, Docker) deployment                                                                                 |          ✅           | ✅  |
-| `server.json` and MCP Registry publishing workflow (GitHub OIDC)                                                                      |          ✅           | ✅  |
-| Conformance tests in CI, MCP Inspector instructions                                                                                   |          ✅           | ✅  |
-| Built-in OAuth 2.1 authorization server: CIMD on by default, optional DCR, consent screen, refresh token rotation, `iss` in responses |           —           | ✅  |
-| API keys: create, name, rotate, revoke, last used; OAuth and API keys for the same user                                               |           —           | ✅  |
-| Usage metering: idempotent counting, no charge for failed or aborted calls, per-tool weights                                          |           —           | ✅  |
-| Plans and quotas: free tier, monthly quotas, hard limits, overage billing, per-key plans                                              |           —           | ✅  |
-| Billing with Stripe (subscriptions + usage) and Polar (subscriptions + meters), reconciliation                                        |           —           | ✅  |
-| Multi-tenancy: organizations, invitations, roles, per-tenant data and usage                                                           |           —           | ✅  |
-| Usage dashboards for your users and for you (revenue, calls, errors, top tools)                                                       |           —           | ✅  |
-| Consistent quotas across instances (Durable Objects on Workers, Postgres/Redis on Node)                                               |           —           | ✅  |
-| Landing and pricing page templates                                                                                                    |           —           | ✅  |
-| 12 months of updates that track new MCP spec revisions, with a client compatibility matrix                                            |           —           | ✅  |
+### What Pro adds
 
-A Pro edition is coming soon.
+- **OAuth 2.1 authorization server** (MCP authorization A6–A10): RFC 8414 metadata, PKCE (S256
+  only), Client ID Metadata Documents on by default with SSRF-safe fetching, dynamic client
+  registration as an opt-in switch, `iss` in authorization responses, a consent page per
+  client, an organization picker, short-lived resource-bound JWT access tokens, rotating
+  refresh tokens, and step-up through `403 insufficient_scope`
+- **API keys**: create, name, scope, expire, rotate and revoke keys, with last-used time; the
+  same user can use OAuth and API keys side by side
+- **Usage metering**: idempotent per-call counting, errors and disconnects are not charged,
+  streaming calls settle when they end, per-tool weights
+- **Plans and quotas**: free allowance, monthly quotas, hard caps and metered overage; each API
+  key can have its own plan; consistent across instances (Durable Objects on Workers, SQL on
+  Node)
+- **Billing with Stripe and Polar**: subscriptions plus usage-based overage (Stripe Billing
+  Meters, Polar usage meters), checkout and customer portal, idempotent webhooks and a
+  reconciliation job
+- **MCP tasks extension** (`io.modelcontextprotocol/tasks`) on a stateless server, with durable
+  task state, cancellation and binding to the caller
+- **Dashboard**: API keys, usage and quota, plans and billing, organizations with RBAC (owner,
+  admin, member), invitations, audit log, a super-admin console with revenue, call volume,
+  error rate and top tools, and i18n in English and Simplified Chinese
+- **Cloudflare Workers first, Node too**: both the MCP server and the dashboard deploy to
+  Workers or to Node with **Docker** (including a `docker compose` setup)
+- **Databases**: SQLite / libSQL (**Turso**) and Postgres (**Neon**)
+- **Landing and pricing page** template generated from the same plan catalogue, and a
+  compatibility matrix for spec revisions
+
+|                                                                                     |         Free (this repo, MIT)         |                   Pro                    |
+| ----------------------------------------------------------------------------------- | :-----------------------------------: | :--------------------------------------: |
+| Streamable HTTP on MCP 2026-07-28, compatible with 2025-11-25 / 2025-06-18 clients  |                  ✅                   |                    ✅                    |
+| Example tools, conventions and tests for writing new tools                          |                  ✅                   |                    ✅                    |
+| OAuth 2.1 resource server: metadata, 401/403 challenges, JWT + audience, scopes     |                  ✅                   |                    ✅                    |
+| Works with external identity providers (Auth0, WorkOS, Clerk, Keycloak…)            |                  ✅                   |                    ✅                    |
+| Cloudflare Workers and Node (Hono, Docker) deployment                               |                  ✅                   |                    ✅                    |
+| `server.json` and MCP Registry publishing workflow (GitHub OIDC)                    |                  ✅                   |                    ✅                    |
+| Conformance tests in CI, MCP Inspector instructions                                 |                  ✅                   |                    ✅                    |
+| Built-in OAuth 2.1 authorization server (A6–A10)                                    |                   —                   |                    ✅                    |
+| PKCE, CIMD by default, optional dynamic client registration                         |                   —                   |                    ✅                    |
+| Consent page, organization picker, step-up authorization                            |                   —                   |                    ✅                    |
+| API keys: create, scope, rotate, revoke, last used                                  |                   —                   |                    ✅                    |
+| Usage metering: idempotent, failed and aborted calls free, per-tool weights         |                   —                   |                    ✅                    |
+| Plans and quotas: free allowance, monthly quotas, hard caps, overage, per-key plans |                   —                   |                    ✅                    |
+| Stripe and Polar: subscriptions + usage-based overage billing                       |                   —                   |                    ✅                    |
+| MCP tasks extension (`io.modelcontextprotocol/tasks`)                               |                   —                   |                    ✅                    |
+| Dashboard: API keys, usage, billing, admin console                                  |                   —                   |                    ✅                    |
+| Organizations, RBAC (owner / admin / member), invitations, audit log                |                   —                   |                    ✅                    |
+| i18n: English + Simplified Chinese                                                  |                   —                   |                Dashboard                 |
+| Databases                                                                           | Workers KV, in-memory (example store) | SQLite / libSQL (Turso), Postgres (Neon) |
+| Docker deployment                                                                   |                  ✅                   |          MCP server + dashboard          |
+| Landing and pricing page template, spec compatibility matrix                        |                   —                   |                    ✅                    |
+
+### Pricing
+
+|            | Pro Solo                                         | Pro Team                                          |
+| ---------- | ------------------------------------------------ | ------------------------------------------------- |
+| Price      | $149, **early-bird $99** for the first 50 orders | $299, **early-bird $249** for the first 50 orders |
+| Developers | 1                                                | Up to 10                                          |
+| Buy        | <!-- PURCHASE_LINK_SOLO -->                      | <!-- PURCHASE_LINK_TEAM -->                       |
+
+- One-time payment and a perpetual license. You get updates for as long as the kit is
+  maintained.
+- Right after purchase, your GitHub account automatically gets read access to the private Pro
+  repository.
+- Checkout runs on Polar. The seller name shown on the checkout page is **"Deban"**: that is
+  the Polar account of Mvoties.
 
 ## Compatibility of 2025-era clients
 

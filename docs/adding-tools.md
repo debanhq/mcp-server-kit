@@ -70,6 +70,16 @@ Add new scopes to `SCOPES` and `SUPPORTED_SCOPES` in `src/auth/scopes.ts` (and t
 `SCOPE_IMPLIES` if one implies another), and configure them in your authorization server. A
 caller without the scope gets `403 insufficient_scope` naming the scopes to request.
 
+Also decide whether the scope belongs in `BASIC_SCOPES`. Those are the only scopes advertised
+as `scopes_supported` and in the `scope` parameter of 401 challenges, so clients request them on
+first sign-in. Add a scope there only if most users need it from the start; leave out write or
+admin scopes, which clients then obtain through the 403 step-up when a tool first needs them.
+
+Import `requireScopes` from `src/auth/scopes.ts`, **not** from `@modelcontextprotocol/server`.
+The SDK exports a function with the same name that requires every scope literally and ignores
+`SCOPE_IMPLIES`, so with it a `notes:write` token would be refused by a tool that needs
+`notes:read`.
+
 ## 3. Per-user data
 
 Read the user from the verified token, never from tool arguments:

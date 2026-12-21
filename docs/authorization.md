@@ -6,8 +6,8 @@ get the user to sign in, and send the resulting access token on every request.
 
 ```
 MCP client ──(1) POST /mcp, no token──────────────▶ MCP server
-           ◀─(2) 401 WWW-Authenticate: Bearer resource_metadata="…/.well-known/oauth-protected-resource/mcp", scope="…"
-           ──(3) GET /.well-known/oauth-protected-resource/mcp ─▶ { resource, authorization_servers, scopes_supported }
+           ◀─(2) 401 WWW-Authenticate: Bearer resource_metadata="https://mcp.example.com/.well-known/oauth-protected-resource/mcp", scope="weather:read notes:read"
+           ──(3) GET /.well-known/oauth-protected-resource/mcp ─▶ { resource, authorization_servers, scopes_supported, … }
            ──(4) OAuth 2.1 + PKCE with the authorization server, resource=<MCP_SERVER_URL> ─▶ access token (JWT, aud=<MCP_SERVER_URL>)
            ──(5) POST /mcp, Authorization: Bearer <token> ─▶ verified, tool runs
 ```
@@ -33,10 +33,19 @@ present, the token is verified like on any other request and an invalid one gets
 6. Per-tool scopes. Granted scopes are the union of `scope` (space separated), `scp` (array or
    string) and `permissions` (array): all claims present are merged.
 
-Failures answer `401 invalid_token` with a `WWW-Authenticate` challenge that carries
-`resource_metadata` and the supported scopes. A valid token without the scopes a tool needs gets
-`403 insufficient_scope` listing **all** scopes that operation needs, so the client can step up
-once.
+### Responses
+
+| Situation                                                                               | Status | `WWW-Authenticate`                                                                                                                        |
+| --------------------------------------------------------------------------------------- | ------ | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| No `Authorization` header                                                               | `401`  | `Bearer resource_metadata="<metadata URL>", scope="weather:read notes:read"` (no `error`, RFC 6750 §3.1)                                  |
+| Header present but malformed, token invalid, expired, wrong `iss` or `aud`, unknown key | `401`  | `Bearer error="invalid_token", error_description="…", scope="weather:read notes:read", resource_metadata="<metadata URL>"`                |
+| Valid token without the scopes a tool needs                                             | `403`  | `Bearer error="insufficient_scope", error_description="…", scope="<all scopes this operation needs>", resource_metadata="<metadata URL>"` |
+| JWKS or issuer metadata unreachable                                                     | `503`  | none (see below)                                                                                                                          |
+
+The `scope` in 401 challenges and `scopes_supported` in the metadata are the **basic** scopes
+(`BASIC_SCOPES`), so a first authorization asks for as little as possible. A tool that needs
+more answers `403 insufficient_scope` listing **all** scopes that operation needs, and the
+client re-authorizes once (step-up).
 
 If the authorization server's JWKS cannot be loaded (network error, timeout, non-200 answer,
 invalid JSON), the server answers **`503 Service Unavailable`** with `Retry-After: 30` and
@@ -57,9 +66,11 @@ Defined in `src/auth/scopes.ts`:
 | `notes:read`   | `list_notes`, `note://{id}` | —            |
 | `notes:write`  | `save_note`                 | `notes:read` |
 
-`convert_units` only needs a valid token. Add scopes to `SCOPES`, `SUPPORTED_SCOPES` and, if one
-implies another, `SCOPE_IMPLIES`. They are published as `scopes_supported` in the protected
-resource metadata; configure the same scopes in your authorization server.
+`convert_units` only needs a valid token. Add scopes to `SCOPES` and `SUPPORTED_SCOPES` (and to
+`SCOPE_IMPLIES` if one implies another). Put a scope in `BASIC_SCOPES` only if most users need
+it from the start: those are published as `scopes_supported` and in 401 challenges; the others
+(here `notes:write`) are requested through 403 step-up. Configure every scope in
+`SUPPORTED_SCOPES` in your authorization server.
 
 ## Choosing an identity provider
 
@@ -77,16 +88,19 @@ Any provider works if it can:
 Provider features change often; check your provider's current documentation for MCP support.
 Typical settings:
 
-| Provider        | `AUTH_ISSUER`                                               | Audience                                           | Notes                                                                                            |
-| --------------- | ----------------------------------------------------------- | -------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
-| Auth0           | `https://<tenant>.<region>.auth0.com/` (trailing slash)     | Create an API whose identifier is `MCP_SERVER_URL` | Enable RBAC + "Add permissions in the access token" if you use `permissions` instead of `scope`. |
-| WorkOS AuthKit  | your AuthKit domain, e.g. `https://<subdomain>.authkit.app` | `MCP_SERVER_URL` via the `resource` parameter      | Check the AuthKit MCP guide for client registration options.                                     |
-| Clerk           | your Frontend API URL                                       | `MCP_SERVER_URL`                                   | Use OAuth access tokens in JWT format.                                                           |
-| Keycloak        | `https://<host>/realms/<realm>`                             | Add an audience mapper with `MCP_SERVER_URL`       | `AUTH_JWKS_URL=https://<host>/realms/<realm>/protocol/openid-connect/certs`                      |
-| Okta / Entra ID | your authorization server / tenant issuer                   | API identifier = `MCP_SERVER_URL`                  | Set `AUTH_JWKS_URL` from the discovery document.                                                 |
+| Provider           | `AUTH_ISSUER`                                                    | Audience                                           | Notes                                                                                                                                                                                                                                                                                                                                                                                                     |
+| ------------------ | ---------------------------------------------------------------- | -------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Auth0              | `https://<tenant>.<region>.auth0.com/` (with the trailing slash) | Create an API whose identifier is `MCP_SERVER_URL` | Enable the tenant's **Resource Parameter Compatibility Profile**; without it Auth0 ignores the RFC 8707 `resource` parameter MCP clients send and does not issue a token for your API. With RBAC + "Add permissions in the access token", permissions are read from `permissions` (merged with `scope`).                                                                                                  |
+| WorkOS AuthKit     | your AuthKit domain, e.g. `https://<subdomain>.authkit.app`      | `MCP_SERVER_URL` via the `resource` parameter      | Check the AuthKit MCP guide for client registration options.                                                                                                                                                                                                                                                                                                                                              |
+| Clerk              | your Frontend API URL                                            | `MCP_SERVER_URL`                                   | Use OAuth access tokens in JWT format.                                                                                                                                                                                                                                                                                                                                                                    |
+| Keycloak           | `https://<host>/realms/<realm>`                                  | Add an audience mapper with `MCP_SERVER_URL`       | JWKS found automatically through discovery.                                                                                                                                                                                                                                                                                                                                                               |
+| Okta               | your authorization server issuer                                 | API audience = `MCP_SERVER_URL`                    | Use a custom authorization server (the org server's tokens are not meant for your APIs).                                                                                                                                                                                                                                                                                                                  |
+| Microsoft Entra ID | see notes                                                        | see notes                                          | **Not supported as is.** v2.0 access tokens for your own API carry the application (client) ID, a GUID, in `aud`, which never equals `MCP_SERVER_URL`, so they are refused. v1.0 tokens (`accessTokenAcceptedVersion` 1) carry the Application ID URI instead; set that URI to `MCP_SERVER_URL` and `AUTH_ISSUER=https://sts.windows.net/<tenant-id>/`. Verify against Microsoft's current documentation. |
 
-To find `AUTH_JWKS_URL`, open `<issuer>/.well-known/openid-configuration` (or
-`/.well-known/oauth-authorization-server`) and copy `jwks_uri`.
+`AUTH_JWKS_URL` is optional: without it the server reads `jwks_uri` from
+`<AUTH_ISSUER>/.well-known/openid-configuration`, falling back to RFC 8414 metadata
+(`/.well-known/oauth-authorization-server<issuer path>`), and only accepts metadata whose
+`issuer` equals `AUTH_ISSUER`. Set it if your provider publishes neither.
 
 ## Calling other APIs from a tool
 

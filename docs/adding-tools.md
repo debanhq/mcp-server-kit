@@ -98,7 +98,22 @@ Use `deps.fetch` (injected, so tests can fake it), set a timeout, and authentica
 upstream with its own credential (a secret), never with the MCP access token. See
 `src/mcp/tools/weather.ts`.
 
-## 5. Test it
+## 5. Asking the user for input
+
+To ask the client for something mid-call (a confirmation, a choice, a sampled answer), return
+`inputRequired(...)` from the handler and read the answer from `ctx.mcpReq.inputResponses` when
+the client retries (multi round-trip requests, 2026-07-28). Do **not** call the deprecated
+`ctx.mcpReq.elicitInput()` / `requestSampling()` push APIs:
+
+| Client                                               | `inputRequired(...)`                              | `elicitInput()` / `requestSampling()` |
+| ---------------------------------------------------- | ------------------------------------------------- | ------------------------------------- |
+| 2026-07-28                                           | works on every target                             | throws                                |
+| 2025-era, stateless fallback (Workers, Node default) | fails fast with an `isError` result               | hangs until the client times out      |
+| 2025-era, Node `LEGACY_CLIENTS=sessionful`           | works (the SDK pushes the request on the session) | works                                 |
+
+The fail-fast behaviour is covered by `tests/integration/robustness.test.ts`.
+
+## 6. Test it
 
 - Pure logic: a unit test in `tests/unit/` (see `units.test.ts`).
 - The tool through the HTTP app, including scopes and user isolation: an integration test in

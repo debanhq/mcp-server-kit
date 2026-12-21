@@ -33,8 +33,13 @@ add the header `Authorization: Bearer <token>` (or paste the token into the bear
 If the Inspector connects from the browser directly, `ALLOWED_ORIGINS` must contain `localhost`
 (as in `.env.example`); otherwise the server answers `403`.
 
-To try the OAuth flow instead of a pasted token, point `AUTH_ISSUER` at a real provider (see
-[authorization.md](authorization.md)) and let the Inspector run its OAuth flow from the `401`.
+The local dev issuer (`AUTH_ISSUER=http://localhost:8787/dev-issuer`) is only a name for the
+`iss` claim of tokens you mint yourself: nothing answers at that URL, it has no metadata,
+authorization or token endpoint. Clients that start the OAuth flow by themselves after a `401`
+(the Inspector's OAuth mode, Claude, ChatGPT, Cursor…) therefore cannot sign in against it;
+paste a minted token as a header instead. To try the real OAuth flow, point `AUTH_ISSUER` at a
+provider (see [authorization.md](authorization.md)) and expose the server where the client can
+reach it.
 
 ## Conformance tests
 

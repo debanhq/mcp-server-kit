@@ -30,8 +30,13 @@ issued tokens.
    npm run deploy
    ```
 
-   The endpoint is `https://<name>.<your-subdomain>.workers.dev/mcp`, or a custom domain added
-   under `routes` in `wrangler.jsonc`. Make sure `MCP_SERVER_URL` matches the URL clients use.
+   `npm run deploy` first runs `npm run check:worker-config`, which validates `vars` with the
+   same parser as the Worker and refuses template placeholders and a missing KV id (variables
+   stored as secrets are not visible to it; a Worker whose configuration is still invalid answers
+   `500 server_misconfigured` and logs the reason, see `npx wrangler tail`).
+
+   The endpoint is `https://<name>.<your-subdomain>.workers.dev/mcp`, or a custom domain (see
+   below). Make sure `MCP_SERVER_URL` matches the URL clients use.
 
 Notes for Workers:
 
@@ -78,6 +83,24 @@ Notes for Node:
 - `LEGACY_CLIENTS=sessionful` keeps 2025-era protocol sessions in memory: use it only with a
   single instance or sticky sessions.
 - Locally, keep `HOST=127.0.0.1` (the default) so the server is not reachable from the network.
+
+## Custom domains
+
+The `Host` header is checked against the host of `MCP_SERVER_URL` (DNS rebinding protection):
+any other host name is answered `403`. When you serve the endpoint on a custom domain:
+
+1. Point the domain at the deployment: on Workers add it under `routes` in `wrangler.jsonc`
+   (`{ "pattern": "mcp.example.com", "custom_domain": true }`); on Node, configure your proxy or
+   platform.
+2. Set `MCP_SERVER_URL` to the custom domain URL, e.g. `https://mcp.example.com/mcp`. This is
+   also the audience your authorization server must put in tokens.
+3. If the same deployment must also answer on another name (the `*.workers.dev` URL, a second
+   domain, an internal host name used by health checks through the proxy), list those names in
+   `ALLOWED_HOSTS` (comma separated). Without it they get `403`. Tokens are still only accepted
+   for the single `MCP_SERVER_URL` audience.
+
+For local development a `localhost` `MCP_SERVER_URL` accepts `localhost`, `127.0.0.1` and
+`[::1]` automatically.
 
 ## Health and monitoring
 

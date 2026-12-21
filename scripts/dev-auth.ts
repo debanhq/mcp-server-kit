@@ -5,6 +5,9 @@
  *   npm run dev:auth -- init                 # create .dev/signing-key.json, print env vars
  *   npm run dev:auth -- token                # mint a 1h token for sub=dev-user with all scopes
  *   npm run dev:auth -- token --sub alice --scope "notes:read" --ttl 600
+ *   npm run dev:auth -- token --issuer https://idp.test/ --audience https://mcp.test/mcp
+ *
+ * --issuer and --audience default to AUTH_ISSUER and MCP_SERVER_URL from .env.
  *
  * `npm run dev:auth` loads `.env`, so `token` uses your MCP_SERVER_URL (audience) and AUTH_ISSUER.
  * Never use these keys or tokens outside local development.
@@ -57,6 +60,11 @@ async function token(args: string[]): Promise<void> {
       audience: { type: 'string', default: process.env.MCP_SERVER_URL ?? DEFAULT_RESOURCE },
     },
   })
+  const ttl = Number(values.ttl)
+  if (!Number.isInteger(ttl) || ttl <= 0) {
+    console.error(`--ttl must be a positive whole number of seconds, got "${values.ttl}"`)
+    process.exit(1)
+  }
   const jwk = loadKey()
   const key = await importJWK(jwk, 'ES256')
   const jwt = await new SignJWT({ scope: values.scope, client_id: 'dev-client' })
@@ -65,7 +73,7 @@ async function token(args: string[]): Promise<void> {
     .setAudience(values.audience)
     .setSubject(values.sub)
     .setIssuedAt()
-    .setExpirationTime(`${Number(values.ttl)}s`)
+    .setExpirationTime(`${ttl}s`)
     .sign(key)
   process.stdout.write(`${jwt}\n`)
 }
@@ -74,6 +82,8 @@ const [command, ...rest] = process.argv.slice(2)
 if (command === 'init') await init()
 else if (command === 'token') await token(rest)
 else {
-  console.error('Usage: dev-auth init | dev-auth token [--sub id] [--scope "a b"] [--ttl seconds]')
+  console.error(
+    'Usage: dev-auth init | dev-auth token [--sub id] [--scope "a b"] [--ttl seconds] [--issuer url] [--audience url]',
+  )
   process.exit(1)
 }

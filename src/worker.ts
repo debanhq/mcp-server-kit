@@ -1,5 +1,5 @@
 import type { KVNamespace } from '@cloudflare/workers-types'
-import { type AppConfig, loadConfig } from './config.ts'
+import { type AppConfig, ConfigError, loadConfig } from './config.ts'
 import type { McpApp } from './http/app.ts'
 import { buildApp } from './http/build.ts'
 import { KvNotesStore } from './storage/notes-store.ts'
@@ -24,6 +24,19 @@ function appFor(env: WorkerEnv): McpApp {
 
 export default {
   fetch(request: Request, env: WorkerEnv): Response | Promise<Response> {
-    return appFor(env).app.fetch(request)
+    let app: McpApp
+    try {
+      app = appFor(env)
+    } catch (error) {
+      if (!(error instanceof ConfigError)) throw error
+      // Invalid vars: log the details for `wrangler tail`, answer a clear (but non-revealing) 500
+      // instead of an uncaught exception. `npm run deploy` checks the config before deploying.
+      console.error(error.message)
+      return Response.json(
+        { error: 'server_misconfigured', error_description: 'The server configuration is invalid' },
+        { status: 500 },
+      )
+    }
+    return app.app.fetch(request)
   },
 }

@@ -244,3 +244,20 @@ describe('A5: per-tool scopes', () => {
     expect(challengeOf(response)).toContain('scope="weather:read"')
   })
 })
+
+describe('A3: MCP_SERVER_URL without a path', () => {
+  it('accepts aud without a trailing slash and advertises the resource without one', async () => {
+    const rootApp = createTestApp(keys, { MCP_SERVER_URL: 'https://mcp.example.test' })
+    const metadata = await rootApp.app.fetch(
+      new Request('https://mcp.example.test/.well-known/oauth-protected-resource'),
+    )
+    expect(((await metadata.json()) as { resource: string }).resource).toBe(
+      'https://mcp.example.test',
+    )
+
+    const token = await mintToken(keys, { audience: 'https://MCP.example.test' })
+    const request = rpcRequest('tools/list', {}, { token })
+    const response = await rootApp.app.fetch(new Request('https://mcp.example.test/', request))
+    expect(response.status).toBe(200)
+  })
+})

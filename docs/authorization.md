@@ -21,8 +21,14 @@ present, the token is verified like on any other request and an invalid one gets
 1. `Authorization: Bearer <token>` header (tokens in query strings are ignored).
 2. JWT signature against the authorization server's JWKS; `none` and HMAC algorithms refused.
 3. `iss` equals `AUTH_ISSUER`.
-4. `aud` contains `MCP_SERVER_URL` exactly (RFC 8707). Tokens minted for any other API are
-   refused, even when signed by the same provider: this is what prevents token passthrough.
+4. `aud` (a string or an array) contains `MCP_SERVER_URL` (RFC 8707). Both sides are normalized
+   before comparing: scheme and host are case-insensitive, a default port (`:443`), a fragment
+   and one trailing slash are ignored, so `https://MCP.example.com/mcp/` matches
+   `https://mcp.example.com/mcp`, and `https://mcp.example.com` matches a root `MCP_SERVER_URL`
+   with or without `/`. The path is case-sensitive and must match exactly (`/MCP` ≠ `/mcp`,
+   `/mcp/x` ≠ `/mcp`); a query string, another port or `http` instead of `https` never match.
+   Tokens minted for any other API are refused, even when signed by the same provider: this is
+   what prevents token passthrough.
 5. `exp` (and `nbf`) with `AUTH_CLOCK_TOLERANCE_SECONDS` of skew; `sub` must be present.
 6. Per-tool scopes. Granted scopes are the union of `scope` (space separated), `scp` (array or
    string) and `permissions` (array): all claims present are merged.

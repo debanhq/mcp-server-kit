@@ -2,6 +2,7 @@ import {
   getOAuthProtectedResourceMetadataUrl,
   type OAuthProtectedResourceMetadata,
 } from '@modelcontextprotocol/server'
+import { resourceIdentifier } from '../config.ts'
 
 export interface ProtectedResourceOptions {
   /** Canonical MCP endpoint URL (the RFC 8707 resource identifier). */
@@ -20,7 +21,7 @@ export function protectedResourceMetadata(
     throw new Error('At least one authorization server is required (RFC 9728 / MCP authorization)')
   }
   return {
-    resource: options.resourceUrl.href,
+    resource: resourceIdentifier(options.resourceUrl),
     authorization_servers: options.authorizationServers,
     scopes_supported: [...options.scopesSupported],
     bearer_methods_supported: ['header'],

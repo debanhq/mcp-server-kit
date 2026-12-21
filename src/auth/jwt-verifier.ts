@@ -13,13 +13,14 @@ import {
   type JWTVerifyGetKey,
   jwtVerify,
 } from 'jose'
+import { canonicalResourceUrl, resourceIdentifier } from '../config.ts'
 
 export interface JwtVerifierOptions {
   /** Expected `iss` claim. */
   issuer: string
   /**
    * Canonical URI of this MCP server (RFC 8707 resource indicator). The token's `aud` claim
-   * must contain it — tokens minted for any other resource are refused (no token passthrough).
+   * must contain it (compared after normalization, see `audienceMatches`) — tokens minted for any other resource are refused (no token passthrough).
    */
   resource: URL
   /** Remote JWKS endpoint of the authorization server. */
@@ -53,7 +54,7 @@ export function createJwtVerifier(options: JwtVerifierOptions): OAuthTokenVerifi
   } else {
     throw new Error('Either jwks or jwksUrl is required')
   }
-  const audience = options.resource.href
+  const resource = resourceIdentifier(options.resource)
 
   return {
     async verifyAccessToken(token: string): Promise<AuthInfo> {
@@ -61,13 +62,15 @@ export function createJwtVerifier(options: JwtVerifierOptions): OAuthTokenVerifi
       try {
         ;({ payload } = await jwtVerify(token, keys, {
           issuer: options.issuer,
-          audience,
           algorithms,
           clockTolerance: options.clockToleranceSeconds ?? 30,
-          requiredClaims: ['exp', 'sub'],
+          requiredClaims: ['exp', 'sub', 'aud'],
         }))
       } catch (error) {
         throw toOAuthError(error)
+      }
+      if (!audienceMatches(payload.aud, resource)) {
+        throw new OAuthError(OAuthErrorCode.InvalidToken, 'Invalid token claim: aud')
       }
 
       return {
@@ -76,11 +79,29 @@ export function createJwtVerifier(options: JwtVerifierOptions): OAuthTokenVerifi
         scopes: scopesOf(payload),
         // `exp` is a required claim above, so it is always a number here.
         expiresAt: payload.exp as number,
-        resource: new URL(audience),
+        resource: options.resource,
         extra: { sub: payload.sub, iss: payload.iss },
       }
     },
   }
+}
+
+/**
+ * Whether the token's `aud` (string or array) names this resource. Each value is compared after
+ * the same normalization as `MCP_SERVER_URL` (scheme/host case, default port, fragment, one
+ * trailing slash), so `https://MCP.example.com/mcp/` matches `https://mcp.example.com/mcp`.
+ * Values that are not absolute URLs never match.
+ */
+export function audienceMatches(aud: unknown, resource: string): boolean {
+  const values = Array.isArray(aud) ? aud : [aud]
+  return values.some((value) => {
+    if (typeof value !== 'string') return false
+    try {
+      return resourceIdentifier(canonicalResourceUrl(value)) === resource
+    } catch {
+      return false
+    }
+  })
 }
 
 /**

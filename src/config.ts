@@ -79,7 +79,11 @@ export interface AppConfig {
 
 export const DEFAULT_ALGORITHMS = ['RS256', 'PS256', 'ES256', 'EdDSA']
 
-/** Strip the fragment and a single trailing slash, the comparison rule RFC 8707 clients use. */
+/**
+ * Normalize a resource URI the way RFC 8707 clients compare it: lowercase scheme and host
+ * (done by `URL`), no default port, no fragment, no trailing slash (a bare origin keeps the
+ * `/` path that `URL` requires). The path stays case-sensitive.
+ */
 export function canonicalResourceUrl(value: string): URL {
   const url = new URL(value)
   url.hash = ''
@@ -87,6 +91,16 @@ export function canonicalResourceUrl(value: string): URL {
     url.pathname = url.pathname.slice(0, -1)
   }
   return url
+}
+
+/**
+ * The resource identifier as a string: `https://mcp.example.com/mcp`, or `https://mcp.example.com`
+ * (no trailing slash) when the endpoint sits at the root. Used in the protected resource metadata
+ * and for audience comparison.
+ */
+export function resourceIdentifier(url: URL): string {
+  const path = url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '')
+  return `${url.protocol}//${url.host}${path}${url.search}`
 }
 
 function parseJwks(raw: string | undefined): JSONWebKeySet | undefined {

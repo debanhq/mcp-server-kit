@@ -105,4 +105,20 @@ describe('scopesOf', () => {
     expect(scopesOf({ permissions: ['x'] })).toEqual(['x'])
     expect(scopesOf({})).toEqual([])
   })
+
+  it('merges scope, scp and permissions when several are present (Auth0 RBAC)', () => {
+    expect(
+      scopesOf({ scope: 'openid profile', permissions: ['notes:write', 'weather:read'] }),
+    ).toEqual(['openid', 'profile', 'notes:write', 'weather:read'])
+    expect(scopesOf({ scope: 'a', scp: 'b c', permissions: ['a', 'd'] })).toEqual([
+      'a',
+      'b',
+      'c',
+      'd',
+    ])
+  })
+
+  it('ignores non-string entries', () => {
+    expect(scopesOf({ scp: ['a', 1, null, ''], permissions: 'x' })).toEqual(['a', 'x'])
+  })
 })

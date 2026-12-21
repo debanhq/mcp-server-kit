@@ -94,13 +94,21 @@ function toOAuthError(error: unknown): OAuthError {
   return new OAuthError(OAuthErrorCode.InvalidToken, 'Invalid access token')
 }
 
-/** Scopes from `scope` (RFC 9068, space separated), `scp` (array or string) or `permissions`. */
+/**
+ * Granted scopes: the union of `scope` (RFC 9068, space separated), `scp` (array or space
+ * separated string) and `permissions` (array, e.g. Auth0 RBAC). All present claims are merged,
+ * because providers often send several at once (Auth0 with RBAC puts OIDC scopes in `scope` and
+ * API permissions in `permissions`).
+ */
 export function scopesOf(payload: JWTPayload): string[] {
-  const raw = payload.scope ?? payload.scp ?? payload.permissions
-  const list = typeof raw === 'string' ? raw.split(' ') : Array.isArray(raw) ? raw : []
-  return [
-    ...new Set(list.filter((scope): scope is string => typeof scope === 'string' && scope !== '')),
-  ]
+  const scopes = new Set<string>()
+  for (const claim of [payload.scope, payload.scp, payload.permissions]) {
+    const list = typeof claim === 'string' ? claim.split(' ') : Array.isArray(claim) ? claim : []
+    for (const scope of list) {
+      if (typeof scope === 'string' && scope !== '') scopes.add(scope)
+    }
+  }
+  return [...scopes]
 }
 
 function clientIdOf(payload: JWTPayload): string {

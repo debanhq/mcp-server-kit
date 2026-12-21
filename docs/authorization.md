@@ -24,7 +24,8 @@ present, the token is verified like on any other request and an invalid one gets
 4. `aud` contains `MCP_SERVER_URL` exactly (RFC 8707). Tokens minted for any other API are
    refused, even when signed by the same provider: this is what prevents token passthrough.
 5. `exp` (and `nbf`) with `AUTH_CLOCK_TOLERANCE_SECONDS` of skew; `sub` must be present.
-6. Per-tool scopes. Scopes are read from `scope` (space separated), `scp` or `permissions`.
+6. Per-tool scopes. Granted scopes are the union of `scope` (space separated), `scp` (array or
+   string) and `permissions` (array): all claims present are merged.
 
 Failures answer `401 invalid_token` with a `WWW-Authenticate` challenge that carries
 `resource_metadata` and the supported scopes. A valid token without the scopes a tool needs gets

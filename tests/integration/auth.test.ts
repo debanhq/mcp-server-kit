@@ -204,6 +204,21 @@ describe('A5: per-tool scopes', () => {
     expect(response.status).toBe(200)
   })
 
+  it('reads scopes from permissions even when scope is also present (Auth0 RBAC)', async () => {
+    const token = await mintToken(keys, {
+      scope: 'openid profile',
+      claims: { permissions: ['notes:write'] },
+    })
+    const response = await app.app.fetch(
+      rpcRequest(
+        'tools/call',
+        { name: 'save_note', arguments: { title: 'rbac', body: 'x' } },
+        { token, name: 'save_note' },
+      ),
+    )
+    expect(response.status).toBe(200)
+  })
+
   it('tools without a scope only need a valid token', async () => {
     const token = await mintToken(keys, { scope: '' })
     const response = await app.app.fetch(

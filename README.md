@@ -141,11 +141,11 @@ product: your own authorization server, API keys, metering, quotas, billing and 
 
 ### Pricing
 
-|            | Pro Solo                                         | Pro Team                                          |
-| ---------- | ------------------------------------------------ | ------------------------------------------------- |
-| Price      | $149, **early-bird $99** for the first 50 orders | $299, **early-bird $249** for the first 50 orders |
-| Developers | 1                                                | Up to 10                                          |
-| Buy        | <!-- PURCHASE_LINK_SOLO -->                      | <!-- PURCHASE_LINK_TEAM -->                       |
+|            | Pro Solo                                                                                         | Pro Team                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
+| Price      | $149, **early-bird $99** for the first 50 orders                                                 | $299, **early-bird $249** for the first 50 orders                                                |
+| Developers | 1                                                                                                | Up to 10                                                                                         |
+| Buy        | 👉 **[Buy Pro Solo](https://buy.polar.sh/polar_cl_N2jrY8Y9tZGRqbPXokw1KJFuaWgn0ujDRnYSX2mkn3z)** | 👉 **[Buy Pro Team](https://buy.polar.sh/polar_cl_nvQknWYZxQUbSTZZo0ZoGJ6FSBqzgNAehEg3h3NU3jD)** |
 
 - One-time payment and a perpetual license. You get updates for as long as the kit is
   maintained.

@@ -1,5 +1,6 @@
-import { McpServer } from '@modelcontextprotocol/server'
+import { inputRequired, McpServer } from '@modelcontextprotocol/server'
 import { describe, expect, it } from 'vitest'
+import { z } from 'zod'
 import { createMcpApp } from '../../src/http/app.ts'
 import { createSessionfulLegacyHandler } from '../../src/http/legacy-sessions.ts'
 import { RESOURCE } from '../helpers.ts'
@@ -70,5 +71,54 @@ describe('sessionful legacy handler', () => {
     })
     expect(handler.size?.()).toBe(0)
     await handler.close()
+  })
+})
+
+describe('2025-era clients on the stateless fallback', () => {
+  it('a tool that needs user input fails fast instead of hanging', async () => {
+    const { app } = createMcpApp({
+      serverFactory: () => {
+        const server = new McpServer({ name: 't', version: '1' }, { capabilities: { tools: {} } })
+        server.registerTool('ask_name', { inputSchema: z.object({}) }, async (_args, ctx) => {
+          if (ctx.mcpReq.inputResponses) return { content: [{ type: 'text', text: 'thanks' }] }
+          return inputRequired({
+            inputRequests: {
+              name: inputRequired.elicit({
+                message: 'Your name?',
+                requestedSchema: { type: 'object', properties: { name: { type: 'string' } } },
+              }),
+            },
+          })
+        })
+        return server
+      },
+      resourceUrl: new URL(RESOURCE),
+      allowedHosts: [new URL(RESOURCE).hostname],
+      allowedOrigins: [],
+      auth: false,
+      onError: () => undefined,
+    })
+    const started = Date.now()
+    const response = await app.fetch(
+      new Request(RESOURCE, {
+        method: 'POST',
+        headers: {
+          host,
+          'content-type': 'application/json',
+          accept: 'application/json, text/event-stream',
+          'mcp-protocol-version': '2025-11-25',
+        },
+        body: JSON.stringify({
+          jsonrpc: '2.0',
+          id: 2,
+          method: 'tools/call',
+          params: { name: 'ask_name', arguments: {} },
+        }),
+      }),
+    )
+    const body = await response.text()
+    expect(Date.now() - started).toBeLessThan(1000)
+    expect(body).toContain('"isError":true')
+    expect(body).toContain('cannot receive server-to-client requests')
   })
 })

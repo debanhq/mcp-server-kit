@@ -296,3 +296,63 @@ describe('A3: MCP_SERVER_URL without a path', () => {
     expect(response.status).toBe(200)
   })
 })
+
+describe('A5: per-tool scopes for 2025-era clients', () => {
+  function legacyRequest(token: string, body: unknown, sessionId?: string): Request {
+    return new Request(RESOURCE, {
+      method: 'POST',
+      headers: {
+        host: 'mcp.example.test',
+        authorization: `Bearer ${token}`,
+        'content-type': 'application/json',
+        accept: 'application/json, text/event-stream',
+        'mcp-protocol-version': '2025-11-25',
+        ...(sessionId ? { 'mcp-session-id': sessionId } : {}),
+      },
+      body: JSON.stringify(body),
+    })
+  }
+  const saveNote = {
+    jsonrpc: '2.0',
+    id: 2,
+    method: 'tools/call',
+    params: { name: 'save_note', arguments: { title: 'x', body: 'y' } },
+  }
+
+  it('stateless fallback answers 403 insufficient_scope', async () => {
+    const token = await mintToken(keys, { scope: 'notes:read' })
+    const response = await app.app.fetch(legacyRequest(token, saveNote))
+    expect(response.status).toBe(403)
+    expect(challengeOf(response)).toContain('error="insufficient_scope"')
+    expect(challengeOf(response)).toContain('scope="notes:write"')
+    expect(challengeOf(response)).toContain(`resource_metadata="${PRM_URL}"`)
+  })
+
+  it('sessionful mode answers 403 insufficient_scope inside a session', async () => {
+    const sessionful = createTestApp(
+      keys,
+      { LEGACY_CLIENTS: 'sessionful' },
+      { allowSessionful: true },
+    )
+    const token = await mintToken(keys, { scope: 'notes:read' })
+    const opened = await sessionful.app.fetch(
+      legacyRequest(token, {
+        jsonrpc: '2.0',
+        id: 1,
+        method: 'initialize',
+        params: {
+          protocolVersion: '2025-11-25',
+          capabilities: {},
+          clientInfo: { name: 'c', version: '1' },
+        },
+      }),
+    )
+    const sessionId = opened.headers.get('mcp-session-id') ?? ''
+    await opened.body?.cancel()
+    const response = await sessionful.app.fetch(legacyRequest(token, saveNote, sessionId))
+    expect(response.status).toBe(403)
+    expect(challengeOf(response)).toContain('error="insufficient_scope"')
+    expect(challengeOf(response)).toContain('scope="notes:write"')
+    await sessionful.close()
+  })
+})

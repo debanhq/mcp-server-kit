@@ -65,7 +65,7 @@ export const envSchema = z.object({
 export type Env = z.input<typeof envSchema>
 
 export interface AppConfig {
-  /** Canonical MCP endpoint URL, normalized (no fragment, no trailing slash). */
+  /** Canonical MCP endpoint URL, normalized (no fragment, one trailing slash removed). */
   resourceUrl: URL
   auth: {
     issuer: string
@@ -88,7 +88,7 @@ export const DEFAULT_ALGORITHMS = ['RS256', 'PS256', 'ES256', 'EdDSA']
 
 /**
  * Normalize a resource URI the way RFC 8707 clients compare it: lowercase scheme and host
- * (done by `URL`), no default port, no fragment, no trailing slash (a bare origin keeps the
+ * (done by `URL`), no default port, no fragment, one trailing slash removed (a bare origin keeps the
  * `/` path that `URL` requires). The path stays case-sensitive.
  */
 export function canonicalResourceUrl(value: string): URL {
@@ -101,12 +101,14 @@ export function canonicalResourceUrl(value: string): URL {
 }
 
 /**
- * The resource identifier as a string: `https://mcp.example.com/mcp`, or `https://mcp.example.com`
+ * The resource identifier of a URL returned by `canonicalResourceUrl`, as a string: `https://mcp.example.com/mcp`, or `https://mcp.example.com`
  * (no trailing slash) when the endpoint sits at the root. Used in the protected resource metadata
  * and for audience comparison.
  */
 export function resourceIdentifier(url: URL): string {
-  const path = url.pathname === '/' ? '' : url.pathname.replace(/\/$/, '')
+  // `url` is already canonical (one trailing slash removed): only drop the root `/` here, so a
+  // second trailing slash is not silently removed as well.
+  const path = url.pathname === '/' ? '' : url.pathname
   return `${url.protocol}//${url.host}${path}${url.search}`
 }
 

@@ -59,6 +59,9 @@ describe('audience matching (RFC 8707 resource identifier)', () => {
     ['https://mcp.example.com/mcp', 'https://mcp.example.com/mcp?x=1'],
     ['https://mcp.example.com/mcp', 'mcp.example.com/mcp'],
     ['https://mcp.example.com', 'https://mcp.example.com/mcp'],
+    // only ONE trailing slash is ignored
+    ['https://mcp.example.com/mcp', 'https://mcp.example.com/mcp//'],
+    ['https://mcp.example.com/mcp//', 'https://mcp.example.com/mcp'],
   ])('resource %s rejects aud %j', async (resource, audience) => {
     expect(await accepts(resource, audience)).toBe(false)
   })

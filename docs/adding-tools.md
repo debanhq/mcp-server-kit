@@ -1,0 +1,108 @@
+# Adding tools
+
+Tools live in `src/mcp/tools/` and are registered in `createServerFactory` (`src/mcp/server.ts`).
+
+## 1. Write the tool
+
+```ts
+// src/mcp/tools/time.ts
+import type { McpServer } from '@modelcontextprotocol/server'
+import { z } from 'zod'
+
+export function registerTimeTools(server: McpServer): void {
+  server.registerTool(
+    'current_time',
+    {
+      title: 'Current time',
+      description: 'Current time in an IANA time zone, e.g. "Europe/Berlin".',
+      inputSchema: z.object({ timeZone: z.string().min(1).max(64) }),
+      outputSchema: z.object({ timeZone: z.string(), iso: z.string(), local: z.string() }),
+      annotations: { readOnlyHint: true, openWorldHint: false },
+    },
+    async ({ timeZone }) => {
+      const now = new Date()
+      let local: string
+      try {
+        local = now.toLocaleString('en-US', { timeZone })
+      } catch {
+        return {
+          isError: true,
+          content: [{ type: 'text', text: `Unknown time zone: ${timeZone}` }],
+        }
+      }
+      const output = { timeZone, iso: now.toISOString(), local }
+      return {
+        content: [{ type: 'text', text: `${local} (${timeZone})` }],
+        structuredContent: output,
+      }
+    },
+  )
+}
+```
+
+Then call `registerTimeTools(server)` in `createServerFactory`. Tools appear in `tools/list` in
+registration order, so the list stays stable between calls (clients cache it).
+
+Conventions:
+
+- **Validate input with zod** (`inputSchema`) and declare an `outputSchema` when you return
+  `structuredContent`; the SDK validates both.
+- **Expected failures are results**, not exceptions: return `isError: true` with a message the
+  model can act on. Throw only for bugs; the SDK turns them into JSON-RPC errors.
+- **Annotations** (`readOnlyHint`, `destructiveHint`, `idempotentHint`, `openWorldHint`) help
+  clients decide when to ask the user for confirmation.
+- **Cancellation**: pass `ctx.mcpReq.signal` to `fetch` and other long operations. A client
+  that disconnects cancels the request.
+- **No module-level state** that depends on the user: the factory runs once per request, and on
+  Workers isolates are shared between users.
+
+## 2. Protect it with a scope
+
+```ts
+import { requireScopes, SCOPES } from '../../auth/scopes.ts'
+// …
+{
+  /* tool config */ scopeChallenge: requireScopes(SCOPES.notesWrite)
+}
+```
+
+Add new scopes to `SCOPES` and `SUPPORTED_SCOPES` in `src/auth/scopes.ts` (and to
+`SCOPE_IMPLIES` if one implies another), and configure them in your authorization server. A
+caller without the scope gets `403 insufficient_scope` naming the scopes to request.
+
+## 3. Per-user data
+
+Read the user from the verified token, never from tool arguments:
+
+```ts
+import { subjectOf } from '../../auth/jwt-verifier.ts'
+
+;async (args, ctx) => {
+  const userId = subjectOf(ctx.http?.authInfo) // the token's `sub`
+  // read/write only rows that belong to userId
+}
+```
+
+When a tool returns an id the client passes back later (a note id, a job id, a cursor),
+generate it with `newHandle()` (128 random bits) and store it under the user id, as
+`src/mcp/tools/notes.ts` does. Looking up `<userId>:<id>` means a leaked or guessed id never
+exposes another user's data. Answer "not found" for ids that belong to someone else.
+
+Storage is injected through `ServerDeps` (`src/mcp/server.ts`): Workers builds it from bindings
+in `src/worker.ts`, Node in `src/node.ts`. Implement the interface on D1, KV, Postgres or
+whatever you use.
+
+## 4. Upstream APIs
+
+Use `deps.fetch` (injected, so tests can fake it), set a timeout, and authenticate to the
+upstream with its own credential (a secret), never with the MCP access token. See
+`src/mcp/tools/weather.ts`.
+
+## 5. Test it
+
+- Pure logic: a unit test in `tests/unit/` (see `units.test.ts`).
+- The tool through the HTTP app, including scopes and user isolation: an integration test in
+  `tests/integration/` using `createTestApp`, `mintToken` and `rpcRequest` from
+  `tests/helpers.ts` (see `auth.test.ts` and `transport.test.ts`).
+
+Run `npm run check` before you push.

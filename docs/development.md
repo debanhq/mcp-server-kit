@@ -1,0 +1,60 @@
+# Development
+
+## Commands
+
+| Command                                                          | What it does                                                                    |
+| ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `npm run dev`                                                    | Node server with reload on change, `http://127.0.0.1:8787/mcp`, reads `.env`    |
+| `npm run dev:worker`                                             | Workers runtime via `wrangler dev`, reads `.dev.vars`                           |
+| `npm run dev:auth -- init`                                       | Creates `.dev/signing-key.json` and prints `AUTH_JWKS` for `.env` / `.dev.vars` |
+| `npm run dev:auth -- token [--sub id] [--scope "a b"] [--ttl s]` | Mints a local access token                                                      |
+| `npm run lint` / `lint:fix`                                      | Biome lint + format check / auto-fix                                            |
+| `npm run typecheck`                                              | `tsc --noEmit`, TypeScript strict                                               |
+| `npm test`                                                       | Vitest unit + integration tests                                                 |
+| `npm run conformance`                                            | Official MCP conformance suite on Workers and Node (see below)                  |
+| `npm run check`                                                  | All of the above, what CI runs                                                  |
+| `npm run build`                                                  | Node bundle in `dist/node.mjs`                                                  |
+| `npm run build:worker`                                           | Worker bundle (wrangler dry run) in `dist/worker`                               |
+
+The dev signing key is for local use only. Never configure `AUTH_JWKS` with it in production.
+
+## MCP Inspector
+
+[MCP Inspector](https://github.com/modelcontextprotocol/inspector) is the official debugging UI.
+
+```bash
+npm run dev                                   # terminal 1
+npm run -s dev:auth -- token                  # copy the token
+npx @modelcontextprotocol/inspector           # terminal 2, opens the browser
+```
+
+In the Inspector choose the **Streamable HTTP** transport, URL `http://localhost:8787/mcp`, and
+add the header `Authorization: Bearer <token>` (or paste the token into the bearer token field).
+If the Inspector connects from the browser directly, `ALLOWED_ORIGINS` must contain `localhost`
+(as in `.env.example`); otherwise the server answers `403`.
+
+To try the OAuth flow instead of a pasted token, point `AUTH_ISSUER` at a real provider (see
+[authorization.md](authorization.md)) and let the Inspector run its OAuth flow from the `401`.
+
+## Conformance tests
+
+`npm run conformance` starts the fixture server in `conformance/` and runs
+`@modelcontextprotocol/conformance` against it:
+
+| Target            | How it runs                                         | Legs                                                               |
+| ----------------- | --------------------------------------------------- | ------------------------------------------------------------------ |
+| `worker`          | `wrangler dev` (workerd), stateless legacy fallback | 2026-07-28 requirements, 2025-11-25 requirements, 2025-06-18 suite |
+| `node-stateless`  | Node, stateless legacy fallback                     | same three                                                         |
+| `node-sessionful` | Node, `LEGACY_CLIENTS=sessionful`                   | 2025-11-25, 2025-06-18                                             |
+
+The fixture (`conformance/fixture.ts`) provides the tools, resources and prompts the scenarios
+call (`test_simple_text`, `test://static-text`…), but it is served through the kit's own
+`createMcpApp`, so the transport, header validation, Host/Origin checks and legacy handling under
+test are the ones you ship. Authentication is off for the fixture because the server scenarios
+are unauthenticated; the auth layer is covered by `tests/integration/auth.test.ts`.
+
+Run a subset with `npm run conformance -- --target node-stateless --leg 2026-07-28`. Results are
+written to `results/`.
+
+On the worker target, four 2025-era scenarios that rely on server-to-client requests are skipped;
+`conformance/worker-unsupported.yaml` explains why. They pass on both Node targets.

@@ -1,0 +1,77 @@
+# Specification compliance
+
+Target: **MCP 2026-07-28**, with 2025-11-25 and 2025-06-18 clients supported. Sources: the
+[Streamable HTTP transport](https://modelcontextprotocol.io/specification/2026-07-28/basic/transports/streamable-http),
+[authorization](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization)
+and [security best practices](https://modelcontextprotocol.io/docs/2026-07-28/tutorials/security/security_best_practices)
+chapters. Protocol mechanics come from the official SDK (`@modelcontextprotocol/server` 2.6.0);
+the kit adds the HTTP layer, authorization and deployment around it.
+
+Checked by: `npm test` (Vitest, `tests/`) and `npm run conformance`
+(`@modelcontextprotocol/conformance` 0.2.0 on Workers and Node, see
+[development.md](development.md#conformance-tests)).
+
+## Transport
+
+| #   | Requirement                                                                                                                                  | How                                                                                                                                                   | Tested in                                                                                                        |
+| --- | -------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| T1  | Single `/mcp` endpoint, POST; GET/DELETE answer `405`                                                                                        | `src/http/app.ts`; GET/DELETE reach the legacy handler only with a session id in `sessionful` mode                                                    | `transport.test.ts` T1; conformance `server-stateless`                                                           |
+| T2  | `server/discover`; version from `_meta` must match `MCP-Protocol-Version`; unsupported version → `400` UnsupportedProtocolVersion (`-32022`) | SDK `createMcpHandler`; discover allowed without a token                                                                                              | `transport.test.ts` T2; conformance `server-stateless`, `http-header-validation`                                 |
+| T3  | `Mcp-Method` / `Mcp-Name` validated (incl. `=?base64?…?=`), mismatch → `400` `-32020`                                                        | SDK; the anonymous-discover shortcut also checks the body so the header cannot smuggle another method                                                 | `transport.test.ts` T3; conformance `http-header-validation`, `http-custom-header-server-validation`             |
+| T4  | `Origin` validated (`403`); Host validated; loopback bind locally                                                                            | `@modelcontextprotocol/hono` `originValidation` / `hostHeaderValidation`; Node binds `127.0.0.1` unless `HOST` is set                                 | `transport.test.ts` T4; conformance `dns-rebinding-protection`                                                   |
+| T5  | `resultType` on results; `ttlMs` / `cacheScope` on list/read; deterministic `tools/list`                                                     | SDK + `cacheHints` in `src/mcp/server.ts` (public for lists, private for per-user reads)                                                              | `transport.test.ts` T5; conformance `caching`                                                                    |
+| T6  | Disconnect = cancel, no resumption; SSE with `X-Accel-Buffering: no` and keep-alives                                                         | SDK per-request transport (15 s comment keep-alives); `ctx.mcpReq.signal` passed to upstream calls                                                    | `transport.test.ts` T6; `weather.test.ts`; conformance `server-sse-multiple-streams`, `tools-call-with-progress` |
+| T7  | No protocol sessions; cross-call state via random handles bound to the user                                                                  | Per-request server instances; `newHandle()` + `<sub>:<id>` keys (`src/mcp/tools/notes.ts`); sessionful legacy sessions are bound to the token subject | `transport.test.ts` T7, T8; `notes-store.test.ts`                                                                |
+| T8  | 2025-06-18 / 2025-11-25 clients (initialize)                                                                                                 | SDK stateless fallback (default, all runtimes) or `createSessionfulLegacyHandler` (Node, `LEGACY_CLIENTS=sessionful`); `reject` for modern-only       | `transport.test.ts` T8; `sdk-client.test.ts`; conformance 2025-11-25 and 2025-06-18 legs                         |
+
+### T8: older clients
+
+|                                                                      | Workers (stateless) | Node stateless |   Node sessionful    |
+| -------------------------------------------------------------------- | :-----------------: | :------------: | :------------------: |
+| initialize, tools, resources, prompts, completion, logging, progress |         ✅          |       ✅       |          ✅          |
+| Server-to-client requests (sampling, elicitation pushed over SSE)    |        ❌ ¹         |       ✅       |          ✅          |
+| `Mcp-Session-Id`, GET stream, DELETE                                 |          —          |       —        |          ✅          |
+| Multiple instances                                                   |         ✅          |       ✅       | sticky sessions only |
+
+¹ The reply to a pushed request arrives as a separate HTTP request, and Workers do not let one
+request settle work owned by another. 2026-07-28 clients are not affected: the protocol replaced
+these requests with `input_required` results, which pass on Workers
+(`input-required-result-*` scenarios). Listed in `conformance/worker-unsupported.yaml`.
+
+## Authorization (resource server)
+
+| #   | Requirement                                                                                 | How                                                                                | Tested in                                 |
+| --- | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------- | ----------------------------------------- |
+| A1  | `/.well-known/oauth-protected-resource[/mcp]` (RFC 9728), non-empty `authorization_servers` | `src/auth/protected-resource.ts`, both paths, CORS `*`                             | `auth.test.ts` A1                         |
+| A2  | `401` with `WWW-Authenticate: Bearer resource_metadata="…", scope="…"`                      | SDK `verifyBearerToken` + `bearerAuthChallengeResponse` with `scopes_supported`    | `auth.test.ts` A2                         |
+| A3  | JWT signature, `exp`, `iss`; `aud` = canonical server URI (RFC 8707)                        | `src/auth/jwt-verifier.ts` (jose) + SDK `expectedResource` check                   | `jwt-verifier.test.ts`; `auth.test.ts` A3 |
+| A4  | No token passthrough; separate credentials upstream                                         | Audience check refuses foreign tokens; upstream calls never carry the client token | `weather.test.ts`; `auth.test.ts` A4      |
+| A5  | `403 insufficient_scope` listing all scopes the operation needs; scope hierarchy            | `src/auth/scopes.ts` `requireScopes` + SDK scope challenges                        | `scopes.test.ts`; `auth.test.ts` A5       |
+
+## Authorization server (A6–A10)
+
+A6–A10 apply to the authorization server. This edition relies on an external identity provider
+for them (see [authorization.md](authorization.md#choosing-an-identity-provider)):
+
+| #   | Requirement                                                                   | In this edition                                                                                                                                                 |
+| --- | ----------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A6  | RFC 8414 / OIDC metadata, `code_challenge_methods_supported: ["S256"]`, PKCE  | Provided by your identity provider                                                                                                                              |
+| A7  | CIMD with SSRF protection and exact redirect matching; optional DCR           | Provided by your identity provider                                                                                                                              |
+| A8  | `iss` in authorization responses (RFC 9207)                                   | Provided by your identity provider                                                                                                                              |
+| A9  | HTTPS everywhere, short-lived tokens, refresh rotation, `resource` → audience | Server side: `https` enforced for `MCP_SERVER_URL` / `AUTH_ISSUER` outside localhost, audience check (A3). Token lifetimes and rotation: your identity provider |
+| A10 | Per-client consent when proxying an upstream IdP                              | Not applicable: the kit does not proxy an IdP                                                                                                                   |
+
+The Pro edition ships its own authorization server covering A6–A10.
+
+## Conformance results
+
+`npm run conformance` must pass in CI. Current state (conformance 0.2.0):
+
+| Target           | 2026-07-28 requirements   | 2025-11-25 requirements                          | 2025-06-18 suite |
+| ---------------- | ------------------------- | ------------------------------------------------ | ---------------- |
+| Workers          | all scored scenarios pass | pass, 4 push-style scenarios skipped (see above) | pass, 2 skipped  |
+| Node, stateless  | all scored scenarios pass | all pass                                         | all pass         |
+| Node, sessionful | —                         | all pass                                         | all pass         |
+
+The `tasks` extension scenarios (`io.modelcontextprotocol/tasks`) are not implemented; they are
+optional, run for visibility and not scored by the 2026-07-28 requirement set.

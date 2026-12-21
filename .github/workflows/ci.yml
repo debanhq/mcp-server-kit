@@ -1,0 +1,87 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  quality:
+    name: Lint, typecheck & test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Lint
+        run: npm run lint
+      - name: Typecheck
+        run: npm run typecheck
+      - name: Unit & integration tests
+        run: npm test
+
+  conformance:
+    name: MCP conformance (Workers + Node)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Conformance (2026-07-28, 2025-11-25, 2025-06-18)
+        run: npm run conformance
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: conformance-results
+          path: results/
+          retention-days: 7
+
+  build:
+    name: Build Worker, Node bundle & Docker image
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+      - run: npm ci
+      - name: Build Worker (wrangler dry run)
+        run: npm run build:worker
+      - name: Build Node bundle
+        run: npm run build:node
+      - name: Build Docker image
+        run: docker build -t mcp-server-kit:ci .
+      - name: Smoke test the image
+        run: |
+          set -euo pipefail
+          docker run -d --name mcp -p 8080:8080 \
+            -e MCP_SERVER_URL=http://localhost:8080/mcp \
+            -e AUTH_ISSUER=http://localhost:9000 \
+            mcp-server-kit:ci
+          for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
+          curl -fsS http://localhost:8080/.well-known/oauth-protected-resource/mcp
+          status=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/mcp \
+            -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+          test "$status" = 401
+          docker rm -f mcp

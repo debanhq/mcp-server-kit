@@ -1,0 +1,99 @@
+# Publishes server.json to the official MCP Registry (registry.modelcontextprotocol.io)
+# using GitHub Actions OIDC: the registry grants the io.github.<repository owner>/* namespace
+# from the workflow's OIDC token, no secrets or personal tokens needed.
+#
+# Manual only (Actions → "Publish to MCP Registry" → Run workflow). By default it only
+# validates server.json; tick "publish" to really publish. Anyone who can run this workflow can
+# publish entries under io.github.<owner>/*, so protect the default branch and tags.
+name: Publish to MCP Registry
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish:
+        description: Publish to the registry (unchecked = validate only)
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publish-mcp-registry
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    # Only from the default branch or a version tag.
+    if: github.ref == 'refs/heads/main' || startsWith(github.ref, 'refs/tags/v')
+    permissions:
+      contents: read
+      id-token: write # OIDC token for `mcp-publisher login github-oidc`
+    env:
+      MCP_PUBLISHER_VERSION: v1.8.41
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version-file: .nvmrc
+          cache: npm
+
+      - run: npm ci
+
+      - name: Lint, typecheck & test
+        run: npm run lint && npm run typecheck && npm test
+
+      - name: Install cosign
+        uses: sigstore/cosign-installer@6f9f17788090df1f26f669e9d70d6ae9567deba6 # v4.1.2
+
+      - name: Download and verify mcp-publisher
+        run: |
+          set -euo pipefail
+          os="$(uname -s | tr '[:upper:]' '[:lower:]')"
+          arch="$(uname -m | sed 's/x86_64/amd64/;s/aarch64/arm64/')"
+          archive="mcp-publisher_${os}_${arch}.tar.gz"
+          base_url="https://github.com/modelcontextprotocol/registry/releases/download/${MCP_PUBLISHER_VERSION}"
+          curl --fail --location --silent --show-error --output "$archive" "$base_url/$archive"
+          curl --fail --location --silent --show-error --output "$archive.sigstore.json" "$base_url/$archive.sigstore.json"
+          cosign verify-blob \
+            --bundle "$archive.sigstore.json" \
+            --certificate-identity "https://github.com/modelcontextprotocol/registry/.github/workflows/release.yml@refs/tags/${MCP_PUBLISHER_VERSION}" \
+            --certificate-oidc-issuer "https://token.actions.githubusercontent.com" \
+            "$archive"
+          tar xzf "$archive" mcp-publisher
+          rm -f "$archive" "$archive.sigstore.json"
+
+      - name: Check server.json matches package.json
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs'
+          const server = JSON.parse(readFileSync('server.json', 'utf8'))
+          const pkg = JSON.parse(readFileSync('package.json', 'utf8'))
+          if (server.name !== pkg.mcpName) throw new Error(`server.json name ${server.name} != package.json mcpName ${pkg.mcpName}`)
+          if (server.version !== pkg.version) throw new Error(`server.json version ${server.version} != package.json version ${pkg.version}`)
+          JS
+
+      - name: Validate server.json
+        run: ./mcp-publisher validate server.json
+
+      - name: Require a reachable server before publishing
+        if: inputs.publish
+        run: |
+          node --input-type=module <<'JS'
+          import { readFileSync } from 'node:fs'
+          const { remotes = [], packages = [] } = JSON.parse(readFileSync('server.json', 'utf8'))
+          if (remotes.length === 0 && packages.length === 0) {
+            throw new Error('server.json lists no remotes or packages: deploy a public endpoint (or publish a package) and add it first')
+          }
+          JS
+
+      - name: Authenticate to MCP Registry (GitHub OIDC)
+        if: inputs.publish
+        run: ./mcp-publisher login github-oidc
+
+      - name: Publish server to MCP Registry
+        if: inputs.publish
+        run: ./mcp-publisher publish server.json

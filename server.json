@@ -1,0 +1,12 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-12-11/server.schema.json",
+  "name": "io.github.mvoties/mcp-server-kit",
+  "title": "MCP Server Kit",
+  "description": "Template for remote MCP servers: Streamable HTTP (2026-07-28) and OAuth 2.1 resource server.",
+  "version": "0.1.0",
+  "websiteUrl": "https://github.com/mvoties/mcp-server-kit",
+  "repository": {
+    "url": "https://github.com/mvoties/mcp-server-kit",
+    "source": "github"
+  }
+}

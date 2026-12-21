@@ -1,0 +1,157 @@
+import type { JSONWebKeySet } from 'jose'
+import { z } from 'zod'
+
+/**
+ * Runtime configuration shared by the Cloudflare Workers and Node entry points.
+ *
+ * Every value comes from environment variables (Workers `vars`/secrets or `process.env`), so
+ * the same parser runs on both targets. Parse once at startup and pass the result around;
+ * never read `process.env` anywhere else in `src/`.
+ */
+
+const csv = z
+  .string()
+  .optional()
+  .transform((value) =>
+    (value ?? '')
+      .split(/[\s,]+/)
+      .map((item) => item.trim())
+      .filter(Boolean),
+  )
+
+const httpUrl = z.url({ protocol: /^https?$/ })
+
+export const envSchema = z.object({
+  /**
+   * Canonical URI of the MCP endpoint, e.g. `https://mcp.example.com/mcp`.
+   * Used as the RFC 8707 resource identifier: access tokens must carry it in `aud`.
+   */
+  MCP_SERVER_URL: httpUrl,
+  /** Issuer (`iss`) of the access tokens, i.e. your authorization server. */
+  AUTH_ISSUER: httpUrl,
+  /** JWKS endpoint of the authorization server. Defaults to `<AUTH_ISSUER>/.well-known/jwks.json`. */
+  AUTH_JWKS_URL: httpUrl.optional(),
+  /**
+   * Inline JWKS JSON (public keys only). Takes precedence over `AUTH_JWKS_URL`; meant for local
+   * development with `npm run dev:token` and for tests.
+   */
+  AUTH_JWKS: z.string().optional(),
+  /** Authorization servers advertised in the protected resource metadata. Defaults to the issuer. */
+  AUTH_AUTHORIZATION_SERVERS: csv,
+  /** Accepted JWS algorithms. */
+  AUTH_ALGORITHMS: csv,
+  /** Allowed clock skew when checking `exp`/`nbf`, in seconds. */
+  AUTH_CLOCK_TOLERANCE_SECONDS: z.coerce.number().int().min(0).max(300).default(30),
+  /** Extra hostnames accepted in the `Host` header (the host of `MCP_SERVER_URL` is always allowed). */
+  ALLOWED_HOSTS: csv,
+  /** Hostnames accepted in the `Origin` header of browser requests. Empty = reject every browser origin. */
+  ALLOWED_ORIGINS: csv,
+  /**
+   * How 2025-era clients (initialize handshake, no per-request `_meta`) are served:
+   * `stateless` (default, works everywhere), `sessionful` (Node only, single instance) or `reject`.
+   */
+  LEGACY_CLIENTS: z.enum(['stateless', 'sessionful', 'reject']).default('stateless'),
+  /** Base URL of the weather API used by the `get_weather` example tool. */
+  WEATHER_API_URL: httpUrl.default('https://api.open-meteo.com'),
+  /** Base URL of the geocoding API used by the `get_weather` example tool. */
+  GEOCODING_API_URL: httpUrl.default('https://geocoding-api.open-meteo.com'),
+})
+
+export type Env = z.input<typeof envSchema>
+
+export interface AppConfig {
+  /** Canonical MCP endpoint URL, normalized (no fragment, no trailing slash). */
+  resourceUrl: URL
+  auth: {
+    issuer: string
+    jwksUrl: URL
+    jwks?: JSONWebKeySet
+    authorizationServers: string[]
+    algorithms: string[]
+    clockToleranceSeconds: number
+  }
+  allowedHosts: string[]
+  allowedOrigins: string[]
+  legacyClients: 'stateless' | 'sessionful' | 'reject'
+  weatherApiUrl: string
+  geocodingApiUrl: string
+}
+
+export const DEFAULT_ALGORITHMS = ['RS256', 'PS256', 'ES256', 'EdDSA']
+
+/** Strip the fragment and a single trailing slash, the comparison rule RFC 8707 clients use. */
+export function canonicalResourceUrl(value: string): URL {
+  const url = new URL(value)
+  url.hash = ''
+  if (url.pathname.length > 1 && url.pathname.endsWith('/')) {
+    url.pathname = url.pathname.slice(0, -1)
+  }
+  return url
+}
+
+function parseJwks(raw: string | undefined): JSONWebKeySet | undefined {
+  if (!raw) return undefined
+  const parsed: unknown = JSON.parse(raw)
+  const jwks = z
+    .object({ keys: z.array(z.record(z.string(), z.unknown())).min(1) })
+    .parse(parsed) as JSONWebKeySet
+  for (const key of jwks.keys) {
+    if ('d' in key) throw new Error('AUTH_JWKS must only contain public keys')
+  }
+  return jwks
+}
+
+export class ConfigError extends Error {
+  override name = 'ConfigError'
+}
+
+export function loadConfig(source: Record<string, unknown>): AppConfig {
+  const result = envSchema.safeParse(source)
+  if (!result.success) {
+    const details = result.error.issues
+      .map((issue) => `  ${issue.path.join('.')}: ${issue.message}`)
+      .join('\n')
+    throw new ConfigError(`Invalid environment:\n${details}`)
+  }
+  const env = result.data
+  const resourceUrl = canonicalResourceUrl(env.MCP_SERVER_URL)
+  const issuer = env.AUTH_ISSUER
+
+  const insecure = [resourceUrl, new URL(issuer)].filter(
+    (url) => url.protocol !== 'https:' && !isLoopback(url.hostname),
+  )
+  if (insecure.length > 0) {
+    throw new ConfigError(
+      `MCP_SERVER_URL and AUTH_ISSUER must use https (http is only allowed for localhost): ${insecure.join(', ')}`,
+    )
+  }
+
+  const jwksUrl = new URL(env.AUTH_JWKS_URL ?? `${issuer.replace(/\/$/, '')}/.well-known/jwks.json`)
+  const jwks = parseJwks(env.AUTH_JWKS)
+
+  return {
+    resourceUrl,
+    auth: {
+      issuer,
+      jwksUrl,
+      ...(jwks ? { jwks } : {}),
+      authorizationServers:
+        env.AUTH_AUTHORIZATION_SERVERS.length > 0 ? env.AUTH_AUTHORIZATION_SERVERS : [issuer],
+      algorithms: env.AUTH_ALGORITHMS.length > 0 ? env.AUTH_ALGORITHMS : DEFAULT_ALGORITHMS,
+      clockToleranceSeconds: env.AUTH_CLOCK_TOLERANCE_SECONDS,
+    },
+    allowedHosts: unique([resourceUrl.hostname, ...env.ALLOWED_HOSTS]),
+    allowedOrigins: unique(env.ALLOWED_ORIGINS),
+    legacyClients: env.LEGACY_CLIENTS,
+    weatherApiUrl: env.WEATHER_API_URL,
+    geocodingApiUrl: env.GEOCODING_API_URL,
+  }
+}
+
+export function isLoopback(hostname: string): boolean {
+  return hostname === 'localhost' || hostname === '127.0.0.1' || hostname === '[::1]'
+}
+
+function unique(values: string[]): string[] {
+  return [...new Set(values.map((value) => value.toLowerCase()))]
+}

@@ -1,0 +1,23 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "mcp-server-kit",
+  "main": "src/worker.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "observability": { "enabled": true },
+  // Per-user notes for the example tools. Create the namespace with
+  //   npx wrangler kv namespace create NOTES
+  // and paste the id here.
+  "kv_namespaces": [{ "binding": "NOTES", "id": "REPLACE_WITH_YOUR_KV_NAMESPACE_ID" }],
+  "vars": {
+    // Canonical URL of the MCP endpoint: tokens must carry it in `aud`.
+    "MCP_SERVER_URL": "https://mcp-server-kit.example.workers.dev/mcp",
+    // Your authorization server (Auth0, WorkOS, Clerk, Keycloak, ...).
+    "AUTH_ISSUER": "https://your-tenant.example.com/",
+    // Optional: defaults to <AUTH_ISSUER>/.well-known/jwks.json
+    // "AUTH_JWKS_URL": "https://your-tenant.example.com/.well-known/jwks.json",
+    // Browser origins allowed to call the endpoint (hostnames, comma separated).
+    "ALLOWED_ORIGINS": "",
+    "LEGACY_CLIENTS": "stateless"
+  }
+}

@@ -1,0 +1,5 @@
+# Local overrides for `npm run dev:worker` (wrangler dev). Copy to .dev.vars.
+# Generate AUTH_JWKS with: npm run dev:auth -- init
+MCP_SERVER_URL=http://localhost:8787/mcp
+AUTH_ISSUER=http://localhost:8787/dev-issuer
+AUTH_JWKS=

@@ -14,7 +14,7 @@
     "MCP_SERVER_URL": "https://mcp-server-kit.example.workers.dev/mcp",
     // Your authorization server (Auth0, WorkOS, Clerk, Keycloak, ...).
     "AUTH_ISSUER": "https://your-tenant.example.com/",
-    // Optional: defaults to <AUTH_ISSUER>/.well-known/jwks.json
+    // Optional: when unset, jwks_uri is discovered from the issuer metadata
     // "AUTH_JWKS_URL": "https://your-tenant.example.com/.well-known/jwks.json",
     // Browser origins allowed to call the endpoint (hostnames, comma separated).
     "ALLOWED_ORIGINS": "",

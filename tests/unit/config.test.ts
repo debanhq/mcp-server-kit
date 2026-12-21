@@ -10,7 +10,8 @@ describe('loadConfig', () => {
   it('applies defaults', () => {
     const config = loadConfig(base)
     expect(config.resourceUrl.href).toBe('https://mcp.example.com/mcp')
-    expect(config.auth.jwksUrl.href).toBe('https://auth.example.com/.well-known/jwks.json')
+    // No AUTH_JWKS_URL: jwks_uri is discovered from the issuer metadata at runtime.
+    expect(config.auth.jwksUrl).toBeUndefined()
     expect(config.auth.authorizationServers).toEqual(['https://auth.example.com/'])
     expect(config.allowedHosts).toEqual(['mcp.example.com'])
     expect(config.allowedOrigins).toEqual([])

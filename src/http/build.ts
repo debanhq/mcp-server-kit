@@ -41,7 +41,7 @@ export function buildApp({
       verifier: createJwtVerifier({
         issuer: config.auth.issuer,
         resource: config.resourceUrl,
-        jwksUrl: config.auth.jwksUrl,
+        ...(config.auth.jwksUrl ? { jwksUrl: config.auth.jwksUrl } : {}),
         ...(config.auth.jwks ? { jwks: config.auth.jwks } : {}),
         algorithms: config.auth.algorithms,
         clockToleranceSeconds: config.auth.clockToleranceSeconds,

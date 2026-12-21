@@ -23,7 +23,10 @@ export interface JwtVerifierOptions {
    * must contain it (compared after normalization, see `audienceMatches`) — tokens minted for any other resource are refused (no token passthrough).
    */
   resource: URL
-  /** Remote JWKS endpoint of the authorization server. */
+  /**
+   * Remote JWKS endpoint of the authorization server. When neither this nor `jwks` is set, the
+   * endpoint is discovered from the issuer's metadata (see `discoverJwksUri`).
+   */
   jwksUrl?: URL
   /** Inline public JWKS (local development and tests). Takes precedence over `jwksUrl`. */
   jwks?: JSONWebKeySet
@@ -48,11 +51,9 @@ export function createJwtVerifier(options: JwtVerifierOptions): OAuthTokenVerifi
   if (options.jwks) {
     keys = createLocalJWKSet(options.jwks)
   } else if (options.jwksUrl) {
-    keys = keySetUnavailableOnFailure(
-      createRemoteJWKSet(options.jwksUrl, { timeoutDuration: 5000, cooldownDuration: 30_000 }),
-    )
+    keys = keySetUnavailableOnFailure(createRemoteJWKSet(options.jwksUrl, REMOTE_JWKS_OPTIONS))
   } else {
-    throw new Error('Either jwks or jwksUrl is required')
+    keys = keySetUnavailableOnFailure(discoveredKeySet(options.issuer))
   }
   const resource = resourceIdentifier(options.resource)
 
@@ -117,11 +118,90 @@ export class KeySetUnavailableError extends OAuthError {
   }
 }
 
+const REMOTE_JWKS_OPTIONS = { timeoutDuration: 5000, cooldownDuration: 30_000 }
+const DISCOVERY_TIMEOUT_MS = 5000
+
+/**
+ * Well-known metadata URLs for an issuer, in the order clients try them: OpenID Connect
+ * discovery (`<issuer>/.well-known/openid-configuration`), then RFC 8414 with the issuer path
+ * inserted after the well-known prefix.
+ */
+export function metadataUrls(issuer: string): URL[] {
+  const url = new URL(issuer)
+  const path = url.pathname.replace(/\/$/, '')
+  return [
+    new URL(`${url.origin}${path}/.well-known/openid-configuration`),
+    new URL(`${url.origin}/.well-known/oauth-authorization-server${path}`),
+  ]
+}
+
+/** Fetch the issuer metadata and return its `jwks_uri`. The metadata `issuer` must match. */
+export async function discoverJwksUri(
+  issuer: string,
+  fetchImpl: typeof fetch = fetch,
+): Promise<URL> {
+  const problems: string[] = []
+  for (const url of metadataUrls(issuer)) {
+    try {
+      const response = await fetchImpl(url, {
+        headers: { accept: 'application/json' },
+        redirect: 'error',
+        signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
+      })
+      if (!response.ok) {
+        await response.body?.cancel()
+        problems.push(`${url}: HTTP ${response.status}`)
+        continue
+      }
+      const metadata = (await response.json()) as { issuer?: unknown; jwks_uri?: unknown }
+      if (metadata.issuer !== issuer) {
+        // RFC 8414 §3.3 / OIDC Discovery §4.3: never use metadata issued for another issuer.
+        problems.push(`${url}: issuer ${String(metadata.issuer)} does not match ${issuer}`)
+        continue
+      }
+      if (typeof metadata.jwks_uri !== 'string') {
+        problems.push(`${url}: no jwks_uri`)
+        continue
+      }
+      return new URL(metadata.jwks_uri)
+    } catch (error) {
+      problems.push(`${url}: ${(error as Error).message}`)
+    }
+  }
+  throw new Error(`Cannot discover jwks_uri for ${issuer} (${problems.join('; ')})`)
+}
+
+/**
+ * Key set resolved lazily on first use (Workers forbid I/O at startup). A failed discovery is
+ * retried on a later request, at most every 30 seconds.
+ */
+function discoveredKeySet(issuer: string): JWTVerifyGetKey {
+  let keySet: Promise<JWTVerifyGetKey> | undefined
+  let failedAt = 0
+  let lastError: unknown
+  return async (header, token) => {
+    if (!keySet) {
+      if (Date.now() - failedAt < 30_000) throw new KeySetUnavailableError(lastError)
+      keySet = discoverJwksUri(issuer).then(
+        (uri) => createRemoteJWKSet(uri, REMOTE_JWKS_OPTIONS),
+        (error: unknown) => {
+          keySet = undefined
+          failedAt = Date.now()
+          lastError = error
+          throw error
+        },
+      )
+    }
+    return (await keySet)(header, token)
+  }
+}
+
 function keySetUnavailableOnFailure(getKey: JWTVerifyGetKey): JWTVerifyGetKey {
   return async (header, token) => {
     try {
       return await getKey(header, token)
     } catch (error) {
+      if (error instanceof KeySetUnavailableError) throw error
       // No (or several) keys matching the token's `kid`: the key set loaded fine, the token is bad.
       if (
         error instanceof errors.JWKSNoMatchingKey ||

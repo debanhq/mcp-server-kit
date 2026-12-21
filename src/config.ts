@@ -29,7 +29,10 @@ export const envSchema = z.object({
   MCP_SERVER_URL: httpUrl,
   /** Issuer (`iss`) of the access tokens, i.e. your authorization server. */
   AUTH_ISSUER: httpUrl,
-  /** JWKS endpoint of the authorization server. Defaults to `<AUTH_ISSUER>/.well-known/jwks.json`. */
+  /**
+   * JWKS endpoint of the authorization server. When unset, `jwks_uri` is discovered from the
+   * issuer's OpenID Connect discovery document or RFC 8414 metadata.
+   */
   AUTH_JWKS_URL: httpUrl.optional(),
   /**
    * Inline JWKS JSON (public keys only). Takes precedence over `AUTH_JWKS_URL`; meant for local
@@ -64,7 +67,8 @@ export interface AppConfig {
   resourceUrl: URL
   auth: {
     issuer: string
-    jwksUrl: URL
+    /** Explicit JWKS endpoint; undefined = discover it from the issuer metadata. */
+    jwksUrl?: URL
     jwks?: JSONWebKeySet
     authorizationServers: string[]
     algorithms: string[]
@@ -140,14 +144,13 @@ export function loadConfig(source: Record<string, unknown>): AppConfig {
     )
   }
 
-  const jwksUrl = new URL(env.AUTH_JWKS_URL ?? `${issuer.replace(/\/$/, '')}/.well-known/jwks.json`)
   const jwks = parseJwks(env.AUTH_JWKS)
 
   return {
     resourceUrl,
     auth: {
       issuer,
-      jwksUrl,
+      ...(env.AUTH_JWKS_URL ? { jwksUrl: new URL(env.AUTH_JWKS_URL) } : {}),
       ...(jwks ? { jwks } : {}),
       authorizationServers:
         env.AUTH_AUTHORIZATION_SERVERS.length > 0 ? env.AUTH_AUTHORIZATION_SERVERS : [issuer],

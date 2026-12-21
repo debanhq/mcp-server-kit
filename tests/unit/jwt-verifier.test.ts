@@ -1,7 +1,12 @@
 import { OAuthError } from '@modelcontextprotocol/server'
 import { generateKeyPair, SignJWT } from 'jose'
 import { beforeAll, describe, expect, it } from 'vitest'
-import { createJwtVerifier, scopesOf, subjectOf } from '../../src/auth/jwt-verifier.ts'
+import {
+  createJwtVerifier,
+  metadataUrls,
+  scopesOf,
+  subjectOf,
+} from '../../src/auth/jwt-verifier.ts'
 import { createKeys, ISSUER, mintToken, RESOURCE, type TestKeys } from '../helpers.ts'
 
 let keys: TestKeys
@@ -120,5 +125,18 @@ describe('scopesOf', () => {
 
   it('ignores non-string entries', () => {
     expect(scopesOf({ scp: ['a', 1, null, ''], permissions: 'x' })).toEqual(['a', 'x'])
+  })
+})
+
+describe('metadataUrls', () => {
+  it('lists OIDC discovery first, then RFC 8414 with the issuer path inserted', () => {
+    expect(metadataUrls('https://idp.example.com/realms/acme').map(String)).toEqual([
+      'https://idp.example.com/realms/acme/.well-known/openid-configuration',
+      'https://idp.example.com/.well-known/oauth-authorization-server/realms/acme',
+    ])
+    expect(metadataUrls('https://tenant.auth0.com/').map(String)).toEqual([
+      'https://tenant.auth0.com/.well-known/openid-configuration',
+      'https://tenant.auth0.com/.well-known/oauth-authorization-server',
+    ])
   })
 })

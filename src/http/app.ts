@@ -10,6 +10,7 @@ import {
   OAuthError,
   OAuthErrorCode,
   type OAuthTokenVerifier,
+  validateOriginHeader,
   verifyBearerToken,
 } from '@modelcontextprotocol/server'
 import { type Context, Hono } from 'hono'
@@ -25,6 +26,8 @@ import {
 export interface SessionfulLegacyHandler {
   fetch(request: Request, options: { authInfo?: AuthInfo; parsedBody?: unknown }): Promise<Response>
   close(): Promise<void>
+  /** Number of open sessions (monitoring and tests). */
+  size?(): number
 }
 
 export interface McpAppAuthOptions {
@@ -136,6 +139,8 @@ export function createMcpApp(options: McpAppOptions): McpApp {
 
   app.onError((error, c) => {
     onError(error)
+    // The MCP endpoint speaks JSON-RPC, so its failures do too.
+    if (c.req.path === mcpPath) return jsonRpcError(500, -32603, 'Internal error')
     return c.json({ error: 'internal_error' }, 500)
   })
 
@@ -164,7 +169,9 @@ export function createMcpApp(options: McpAppOptions): McpApp {
   app.use(
     mcpPath,
     cors({
-      origin: (origin) => origin,
+      // Reflect only allowed origins. originValidation above already answers 403 for the rest;
+      // checking again here keeps CORS safe even if the middleware order changes.
+      origin: (origin) => (validateOriginHeader(origin, options.allowedOrigins).ok ? origin : null),
       allowMethods: ['POST', 'GET', 'DELETE', 'OPTIONS'],
       allowHeaders: ALLOWED_REQUEST_HEADERS,
       exposeHeaders: ['WWW-Authenticate', 'Mcp-Session-Id', 'MCP-Protocol-Version'],

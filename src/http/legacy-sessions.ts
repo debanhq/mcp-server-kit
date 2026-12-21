@@ -57,6 +57,7 @@ export function createSessionfulLegacyHandler(
   const maxSessions = options.maxSessions ?? 1000
   const idleTimeoutMs = options.idleTimeoutMs ?? 30 * 60 * 1000
   const now = options.now ?? Date.now
+  let lastSweep = now()
 
   const closeSession = async (id: string): Promise<void> => {
     const session = sessions.get(id)
@@ -65,11 +66,16 @@ export function createSessionfulLegacyHandler(
     await session.server.close().catch((error: unknown) => options.onError?.(error as Error))
   }
 
-  const sweep = async (): Promise<void> => {
+  const expireIdle = async (): Promise<void> => {
     const cutoff = now() - idleTimeoutMs
     for (const [id, session] of sessions) {
       if (session.lastSeen < cutoff) await closeSession(id)
     }
+  }
+
+  /** Before opening a session: expire idle ones, then make room if still full. */
+  const sweep = async (): Promise<void> => {
+    await expireIdle()
     // Still full: drop the least recently used sessions.
     const overflow = sessions.size - maxSessions + 1
     if (overflow > 0) {
@@ -80,6 +86,12 @@ export function createSessionfulLegacyHandler(
 
   return {
     async fetch(request, { authInfo, parsedBody }) {
+      // Expire idle sessions on any request (at most once per minute), not only when a new
+      // session is created, so an idle server does not keep stale sessions forever.
+      if (now() - lastSweep >= Math.min(60_000, idleTimeoutMs)) {
+        lastSweep = now()
+        await expireIdle()
+      }
       const handleOptions = { ...(authInfo ? { authInfo } : {}), parsedBody }
       const sessionId = request.headers.get('mcp-session-id')
       if (sessionId) {
@@ -123,6 +135,10 @@ export function createSessionfulLegacyHandler(
 
     async close() {
       await Promise.all([...sessions.keys()].map(closeSession))
+    },
+
+    size() {
+      return sessions.size
     },
   }
 }

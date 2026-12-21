@@ -88,6 +88,10 @@ jobs:
           if (remotes.length === 0 && packages.length === 0) {
             throw new Error('server.json lists no remotes or packages: deploy a public endpoint (or publish a package) and add it first')
           }
+          // The template ships https://{host}/mcp; publish only a real, reachable endpoint.
+          if (remotes.some((remote) => remote.url.includes('{host}'))) {
+            throw new Error('server.json still has the template remote https://{host}/mcp: replace it with your deployed URL')
+          }
           JS
 
       - name: Authenticate to MCP Registry (GitHub OIDC)

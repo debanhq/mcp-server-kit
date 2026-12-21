@@ -8,5 +8,18 @@
   "repository": {
     "url": "https://github.com/mvoties/mcp-server-kit",
     "source": "github"
-  }
+  },
+  "remotes": [
+    {
+      "type": "streamable-http",
+      "url": "https://{host}/mcp",
+      "variables": {
+        "host": {
+          "description": "Hostname where you deployed the server, e.g. mcp.example.com or <worker>.<subdomain>.workers.dev",
+          "isRequired": true,
+          "format": "string"
+        }
+      }
+    }
+  ]
 }

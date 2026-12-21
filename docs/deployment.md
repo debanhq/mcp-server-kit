@@ -99,14 +99,18 @@ repository ships:
   with GitHub Actions OIDC (`id-token: write`, no secrets needed: the registry grants the
   `io.github.<repository owner>/*` namespace from the OIDC token) and publishes.
 
-Before publishing, add how the server can be reached to `server.json`: a public endpoint under
-`remotes`:
+`server.json` ships with a **template remote**, `https://{host}/mcp`, whose `host` variable is
+described in the entry. It validates against the official schema (the test
+`tests/unit/server-json.test.ts` checks it offline against the vendored
+`schemas/server.schema.2025-12-11.json`, and the workflow runs `mcp-publisher validate`), but it
+is not a reachable server. Before publishing, replace it with your deployed endpoint:
 
 ```json
 "remotes": [{ "type": "streamable-http", "url": "https://mcp.example.com/mcp" }]
 ```
 
-and/or a package under `packages`. The workflow refuses to publish an entry that has neither.
+and/or add a package under `packages`. The workflow refuses to publish an entry with neither,
+or one that still contains the `{host}` template.
 Registry versions are immutable: bump `version` (in `server.json` and `package.json`) for every
 publish. Anyone who can run workflows in the repository can publish under its namespace, so
 protect the default branch and `v*` tags.

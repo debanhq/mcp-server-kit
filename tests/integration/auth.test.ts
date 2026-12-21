@@ -41,7 +41,8 @@ describe('A1: protected resource metadata (RFC 9728)', () => {
       expect(metadata).toMatchObject({
         resource: RESOURCE,
         authorization_servers: [ISSUER],
-        scopes_supported: ['weather:read', 'notes:read', 'notes:write'],
+        // Minimal set for basic use; notes:write is obtained by step-up (A5).
+        scopes_supported: ['weather:read', 'notes:read'],
         bearer_methods_supported: ['header'],
       })
     },
@@ -54,8 +55,20 @@ describe('A2: 401 challenge', () => {
     expect(response.status).toBe(401)
     const challenge = challengeOf(response)
     expect(challenge).toMatch(/^Bearer /)
-    expect(challenge).toContain(`resource_metadata="${PRM_URL}"`)
-    expect(challenge).toContain('scope="weather:read notes:read notes:write"')
+    expect(challenge).toBe(`Bearer resource_metadata="${PRM_URL}", scope="weather:read notes:read"`)
+  })
+
+  it('omits the error code when no credentials were sent (RFC 6750 §3.1)', async () => {
+    const response = await app.app.fetch(rpcRequest('tools/list'))
+    expect(challengeOf(response)).not.toContain('error=')
+  })
+
+  it('includes error="invalid_token" when a token was sent and is invalid', async () => {
+    const response = await app.app.fetch(rpcRequest('tools/list', {}, { token: 'not-a-jwt' }))
+    expect(response.status).toBe(401)
+    const challenge = challengeOf(response)
+    expect(challenge).toContain('error="invalid_token"')
+    expect(challenge).toContain('scope="weather:read notes:read"')
   })
 
   it('also protects 2025-era initialize', async () => {

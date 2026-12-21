@@ -30,7 +30,10 @@ export interface SessionfulLegacyHandler {
 export interface McpAppAuthOptions {
   verifier: OAuthTokenVerifier
   authorizationServers: string[]
-  /** Advertised as `scopes_supported` and in the `scope` parameter of 401 challenges. */
+  /**
+   * Minimal scopes for basic use: advertised as `scopes_supported` and in the `scope` parameter
+   * of 401 challenges. Further scopes are requested through per-tool `403` step-up challenges.
+   */
   scopesSupported: readonly string[]
 }
 
@@ -171,6 +174,22 @@ export function createMcpApp(options: McpAppOptions): McpApp {
 
   const authenticate = async (request: Request): Promise<AuthInfo | Response | undefined> => {
     if (!auth) return undefined
+    if (!request.headers.has('authorization')) {
+      // No credentials at all: per RFC 6750 §3.1 the challenge carries no error code, only where
+      // to find the authorization server and which scopes to ask for.
+      const params = [`resource_metadata="${metadataUrl}"`]
+      if (auth.scopesSupported.length > 0) params.push(`scope="${auth.scopesSupported.join(' ')}"`)
+      return new Response(
+        JSON.stringify({ error: 'unauthorized', error_description: 'Authorization required' }),
+        {
+          status: 401,
+          headers: {
+            'content-type': 'application/json',
+            'www-authenticate': `Bearer ${params.join(', ')}`,
+          },
+        },
+      )
+    }
     try {
       return await verifyBearerToken(request.headers.get('authorization'), {
         verifier: auth.verifier,

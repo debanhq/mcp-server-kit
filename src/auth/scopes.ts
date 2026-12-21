@@ -1,11 +1,8 @@
 import type { AuthInfo, ScopeChallengeHandler } from '@modelcontextprotocol/server'
 
 /**
- * OAuth scopes understood by this server.
- *
- * Keep the list small: it is advertised as `scopes_supported` in the protected resource
- * metadata and in the `scope` parameter of 401 challenges, so clients request exactly these on
- * first authorization. Add a scope when you add a tool that needs a separate grant.
+ * OAuth scopes understood by this server. Add a scope when you add a tool that needs a separate
+ * grant, and configure it in your authorization server.
  */
 export const SCOPES = {
   weatherRead: 'weather:read',
@@ -15,11 +12,21 @@ export const SCOPES = {
 
 export type Scope = (typeof SCOPES)[keyof typeof SCOPES]
 
+/** Every scope a tool may require. */
 export const SUPPORTED_SCOPES: readonly Scope[] = [
   SCOPES.weatherRead,
   SCOPES.notesRead,
   SCOPES.notesWrite,
 ]
+
+/**
+ * The minimal scopes for basic use, requested on first authorization: advertised as
+ * `scopes_supported` in the protected resource metadata and in the `scope` parameter of 401
+ * challenges (MCP authorization, scope minimization). Anything else, here `notes:write`, is
+ * obtained by step-up: the tool answers `403 insufficient_scope` naming the extra scope and the
+ * client re-authorizes for it.
+ */
+export const BASIC_SCOPES: readonly Scope[] = [SCOPES.weatherRead, SCOPES.notesRead]
 
 /**
  * Scope hierarchy: a granted scope implies the scopes listed for it. The MCP authorization spec

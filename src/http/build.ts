@@ -1,5 +1,5 @@
 import { createJwtVerifier } from '../auth/jwt-verifier.ts'
-import { SUPPORTED_SCOPES } from '../auth/scopes.ts'
+import { BASIC_SCOPES } from '../auth/scopes.ts'
 import type { AppConfig } from '../config.ts'
 import { createServerFactory, SERVER_INFO, type ServerDeps } from '../mcp/server.ts'
 import { createMcpApp, type McpApp } from './app.ts'
@@ -47,7 +47,7 @@ export function buildApp({
         clockToleranceSeconds: config.auth.clockToleranceSeconds,
       }),
       authorizationServers: config.auth.authorizationServers,
-      scopesSupported: SUPPORTED_SCOPES,
+      scopesSupported: BASIC_SCOPES,
     },
     legacy:
       config.legacyClients === 'sessionful'

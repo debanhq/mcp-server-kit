@@ -21,8 +21,9 @@ ChatGPT, Cursor or VS Code call your server on behalf of their users.
   `ttlMs` / `cacheScope` cache hints, deterministic `tools/list`, SSE with keep-alives and
   `X-Accel-Buffering: no`, client disconnect = cancellation.
 - **Older clients keep working**: 2025-11-25 and 2025-06-18 clients (initialize handshake) are
-  served by a stateless fallback everywhere, or with real protocol sessions on Node. One
-  exception on Workers, see [Compatibility of 2025-era clients](#compatibility-of-2025-era-clients).
+  served by a stateless fallback everywhere, or with real protocol sessions on Node. Server-pushed
+  sampling/elicitation needs the Node session mode, see
+  [Compatibility of 2025-era clients](#compatibility-of-2025-era-clients).
 - **OAuth 2.1 resource server**: RFC 9728 protected resource metadata, `401` challenges with
   `resource_metadata` and `scope`, local JWT verification (signature, `iss`, `exp`, and `aud`
   bound to the server's canonical URI per RFC 8707), per-tool scopes with `403
@@ -108,20 +109,26 @@ A Pro edition is coming soon.
 
 ## Compatibility of 2025-era clients
 
-| Feature for 2025-11-25 / 2025-06-18 clients                                        | Cloudflare Workers | Node |
-| ---------------------------------------------------------------------------------- | :----------------: | :--: |
-| initialize, tools, resources, prompts, completion, logging, progress               |         ✅         |  ✅  |
-| Server-initiated `sampling/createMessage` and `elicitation/create` pushed over SSE |         ❌         |  ✅  |
+`LEGACY_CLIENTS` selects how 2025-11-25 / 2025-06-18 clients (initialize handshake) are served:
 
-**Not supported on Workers:** the four 2025-era conformance scenarios that rely on the server
-pushing a request to the client (`tools-call-sampling`, `tools-call-elicitation`,
-`elicitation-sep1034-defaults`, `elicitation-sep1330-enums`). In the 2025 protocol the client
-answers such a request with a separate HTTP POST, and the Workers runtime does not let one
-request settle a promise that belongs to another request, so the waiting tool call can never
-complete. The Node target supports and passes all four, with both the stateless fallback and
-`LEGACY_CLIENTS=sessionful`. 2026-07-28 clients are not affected on either target: the current
-protocol replaced server-pushed requests with `input_required` results, which pass on Workers.
-Details: [docs/compliance.md](docs/compliance.md#t8-older-clients).
+| Feature for 2025-era clients                                                       | `stateless` (default; Workers and Node) | `sessionful` (Node only) |
+| ---------------------------------------------------------------------------------- | :-------------------------------------: | :----------------------: |
+| initialize, tools, resources, prompts, completion, logging, progress               |                   ✅                    |            ✅            |
+| Server-initiated `sampling/createMessage` and `elicitation/create` pushed over SSE |                   ❌                    |            ✅            |
+| `Mcp-Session-Id`, GET notification stream, DELETE                                  |                    —                    |            ✅            |
+| Several instances without sticky sessions                                          |                   ✅                    |            ❌            |
+
+**Not supported with the stateless fallback, so never on Cloudflare Workers:** the four 2025-era
+conformance scenarios in which the server pushes a request to the client
+(`tools-call-sampling`, `tools-call-elicitation`, `elicitation-sep1034-defaults`,
+`elicitation-sep1330-enums`). In the 2025 protocol the client answers such a request with a
+separate HTTP POST. The stateless fallback serves every POST with a fresh server instance, so
+the answer never reaches the tool call that is waiting for it and the call hangs until the
+client gives up. Workers add a second obstacle: one request cannot settle a promise owned by
+another request. **Node with `LEGACY_CLIENTS=sessionful` supports and passes all four**
+(in-memory sessions: one instance or sticky sessions). 2026-07-28 clients are not affected on
+any target: the current protocol replaced server-pushed requests with `input_required` results,
+which pass everywhere. Details: [docs/compliance.md](docs/compliance.md#t8-older-clients).
 
 ## Deployment
 

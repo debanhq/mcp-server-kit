@@ -12,6 +12,10 @@ import { createMcpServer, setNotifier } from './fixture.ts'
 const PORT = Number(process.env.PORT ?? 3000)
 const LOCALHOST = ['localhost', '127.0.0.1', '[::1]']
 const factory = () => createMcpServer()
+const LEGACY = process.env.LEGACY ?? 'sessionful'
+if (LEGACY !== 'stateless' && LEGACY !== 'sessionful') {
+  throw new Error(`LEGACY must be stateless or sessionful, got ${LEGACY}`)
+}
 
 const { app, mcp, close } = createMcpApp({
   serverFactory: factory,
@@ -19,7 +23,7 @@ const { app, mcp, close } = createMcpApp({
   allowedHosts: LOCALHOST,
   allowedOrigins: LOCALHOST,
   auth: false,
-  legacy: createSessionfulLegacyHandler(factory),
+  legacy: LEGACY === 'stateless' ? 'stateless' : createSessionfulLegacyHandler(factory),
   // Negative scenarios deliberately send invalid requests; keep the output readable.
   onError: () => undefined,
 })
@@ -27,7 +31,9 @@ const { app, mcp, close } = createMcpApp({
 setNotifier(mcp.notify)
 
 const server = serve({ fetch: app.fetch, hostname: '127.0.0.1', port: PORT }, (info) => {
-  console.info(`Conformance fixture server on http://localhost:${info.port}/mcp`)
+  console.info(
+    `Conformance fixture server (legacy: ${LEGACY}) on http://localhost:${info.port}/mcp`,
+  )
 })
 
 function shutdown(): void {

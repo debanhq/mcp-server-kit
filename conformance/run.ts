@@ -5,6 +5,8 @@
  * Targets and legs (each must pass, otherwise the process exits non-zero):
  *   - worker:          Cloudflare Workers runtime via `wrangler dev`
  *   - node-stateless:  Node, stateless fallback for 2025-era clients (the default)
+ *   On both stateless targets the push-style 2025 scenarios in stateless-unsupported.yaml are
+ *   skipped; node-sessionful runs them.
  *   - node-sessionful: Node, in-memory sessions for 2025-era clients (LEGACY_CLIENTS=sessionful)
  *   Legs: the 2026-07-28 requirement set, the 2025-11-25 requirement set, the 2025-06-18 suite.
  *
@@ -19,7 +21,7 @@ import { parseArgs } from 'node:util'
 interface Leg {
   name: string
   args: string[]
-  /** Run scenario by scenario, skipping these (see worker-unsupported.yaml). */
+  /** Run scenario by scenario, skipping these (see stateless-unsupported.yaml). */
   skip?: string[]
 }
 
@@ -32,7 +34,7 @@ function listEntries(file: string): string[] {
     .filter((name): name is string => name !== undefined)
 }
 
-const WORKER_UNSUPPORTED = listEntries('conformance/worker-unsupported.yaml')
+const STATELESS_UNSUPPORTED = listEntries('conformance/stateless-unsupported.yaml')
 
 interface Target {
   name: string
@@ -78,9 +80,13 @@ const TARGETS: Target[] = [
           detached: true,
         },
       ),
-    legs: [MODERN, ...LEGACY_LEGS.map((leg) => ({ ...leg, skip: WORKER_UNSUPPORTED }))],
+    legs: [MODERN, ...LEGACY_LEGS.map((leg) => ({ ...leg, skip: STATELESS_UNSUPPORTED }))],
   },
-  { name: 'node-stateless', start: nodeFixture('stateless'), legs: [MODERN, ...LEGACY_LEGS] },
+  {
+    name: 'node-stateless',
+    start: nodeFixture('stateless'),
+    legs: [MODERN, ...LEGACY_LEGS.map((leg) => ({ ...leg, skip: STATELESS_UNSUPPORTED }))],
+  },
   { name: 'node-sessionful', start: nodeFixture('sessionful'), legs: LEGACY_LEGS },
 ]
 

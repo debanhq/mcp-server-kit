@@ -29,18 +29,22 @@ Checked by: `npm test` (Vitest, `tests/`) and `npm run conformance`
 |                                                                      | Workers (stateless) | Node stateless |   Node sessionful    |
 | -------------------------------------------------------------------- | :-----------------: | :------------: | :------------------: |
 | initialize, tools, resources, prompts, completion, logging, progress |         ✅          |       ✅       |          ✅          |
-| Server-to-client requests (sampling, elicitation pushed over SSE)    |        ❌ ¹         |       ✅       |          ✅          |
+| Server-to-client requests (sampling, elicitation pushed over SSE)    |        ❌ ¹         |      ❌ ¹      |          ✅          |
 | `Mcp-Session-Id`, GET stream, DELETE                                 |          —          |       —        |          ✅          |
 | Multiple instances                                                   |         ✅          |       ✅       | sticky sessions only |
 
-¹ **Not supported on Workers; supported on Node.** Four 2025-era conformance scenarios depend
-on it: `tools-call-sampling`, `tools-call-elicitation`, `elicitation-sep1034-defaults` and
-`elicitation-sep1330-enums`. Reason: the client answers a pushed request with a separate HTTP
-POST, and the Workers runtime does not let one request settle a promise owned by another
-request, so the tool call that is waiting for the answer never completes. The Node target passes
-all four scenarios in both the stateless and the sessionful legacy mode. 2026-07-28 clients are not affected: the protocol replaced
-these requests with `input_required` results, which pass on Workers
-(`input-required-result-*` scenarios). Listed in `conformance/worker-unsupported.yaml`.
+¹ **Not supported by the stateless fallback (Workers and Node); supported by Node
+`sessionful`.** Four 2025-era conformance scenarios depend on it: `tools-call-sampling`,
+`tools-call-elicitation`, `elicitation-sep1034-defaults` and `elicitation-sep1330-enums`. Reason:
+the client answers a pushed request with a separate HTTP POST; the stateless fallback serves
+each POST with a fresh server instance and keeps no session, so the answer never reaches the
+waiting tool call, which hangs until the client times out. On Workers, workerd additionally
+forbids one request from settling a promise owned by another. Measured with conformance 0.2.0:
+the stateless targets fail exactly these four (2025-11-25: 63 checks passed, 4 failed;
+2025-06-18: 50 passed, 2 failed), and `node-sessionful` passes them. 2026-07-28 clients are not
+affected: the protocol replaced these requests with `input_required` results, which pass on
+every target (`input-required-result-*` scenarios). The list lives in
+`conformance/stateless-unsupported.yaml`.
 
 ## Authorization (resource server)
 
@@ -74,7 +78,7 @@ The Pro edition ships its own authorization server covering A6–A10.
 | Target           | 2026-07-28 requirements   | 2025-11-25 requirements                          | 2025-06-18 suite |
 | ---------------- | ------------------------- | ------------------------------------------------ | ---------------- |
 | Workers          | all scored scenarios pass | pass, 4 push-style scenarios skipped (see above) | pass, 2 skipped  |
-| Node, stateless  | all scored scenarios pass | all pass                                         | all pass         |
+| Node, stateless  | all scored scenarios pass | pass, 4 push-style scenarios skipped (see above) | pass, 2 skipped  |
 | Node, sessionful | —                         | all pass                                         | all pass         |
 
 The `tasks` extension scenarios (`io.modelcontextprotocol/tasks`) are not implemented; they are

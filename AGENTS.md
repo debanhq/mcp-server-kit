@@ -64,7 +64,7 @@ conformance/                 fixture.ts (scenario tools), everything-server.ts (
   handling; configure `createMcpHandler` instead. If you change transport code, run
   `npm run conformance`.
 - **Conformance fixture:** `conformance/fixture.ts` mirrors the SDK's conformance server; keep its
-  tool names and behaviour. `conformance/worker-unsupported.yaml` may only shrink.
+  tool names and behaviour. `conformance/stateless-unsupported.yaml` may only shrink.
 - **Product wording:** this is developer tooling (a server template and auth infrastructure).
   Example tools are non-generative (conversion, weather, the user's own data). Billing in the
   Pro edition is Stripe and Polar only.

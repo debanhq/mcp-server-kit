@@ -1,0 +1,22 @@
+# 2025-era conformance scenarios that the stateless legacy fallback does not support.
+# Applies to the `worker` and `node-stateless` targets (LEGACY_CLIENTS=stateless, the default).
+#
+# 2025-era sampling and elicitation are server-to-client requests: the server pushes
+# `sampling/createMessage` / `elicitation/create` on the SSE stream of a `tools/call`, and the
+# client answers with a separate HTTP POST. The stateless fallback serves every POST with a
+# fresh server instance and keeps no session, so that answer never reaches the tool call that
+# is waiting for it, and the call hangs until the client times out. On Workers there is a
+# second obstacle: workerd does not let one request settle a promise owned by another request.
+#
+# Supported: Node with LEGACY_CLIENTS=sessionful (in-memory protocol sessions); the
+# `node-sessionful` target runs and must pass all four. 2026-07-28 clients are not affected on
+# any target: the protocol replaced server-pushed requests with `input_required` results, and
+# every input-required-result-* scenario passes on every target.
+#
+# `npm run conformance` skips these on the stateless targets (a hung request would also slow
+# down the scenarios after it) and runs every other 2025-era scenario one by one.
+server:
+  - tools-call-sampling
+  - tools-call-elicitation
+  - elicitation-sep1034-defaults
+  - elicitation-sep1330-enums

@@ -37,8 +37,9 @@ Notes for Workers:
 
 - The handler is stateless, so it scales across isolates and locations with no extra setup.
 - 2025-era clients are served by the stateless fallback. Their server-to-client requests
-  (sampling, elicitation pushed over SSE) cannot complete on Workers; 2026-07-28 clients use
-  `input_required` results instead, which work. See [compliance.md](compliance.md#t8-older-clients).
+  (sampling, elicitation pushed over SSE) cannot complete with it, on Workers or Node; only Node
+  with `LEGACY_CLIENTS=sessionful` supports them. 2026-07-28 clients use `input_required`
+  results instead, which work everywhere. See [compliance.md](compliance.md#t8-older-clients).
 - KV is eventually consistent; a new note may take a few seconds to appear in another region.
   Use D1 or a Durable Object for data that must be read back immediately everywhere.
 - `wrangler dev` (`npm run dev:worker`) runs the real Workers runtime locally with local KV.

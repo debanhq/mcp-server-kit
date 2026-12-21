@@ -56,5 +56,7 @@ are unauthenticated; the auth layer is covered by `tests/integration/auth.test.t
 Run a subset with `npm run conformance -- --target node-stateless --leg 2026-07-28`. Results are
 written to `results/`.
 
-On the worker target, four 2025-era scenarios that rely on server-to-client requests are skipped;
-`conformance/worker-unsupported.yaml` explains why. They pass on both Node targets.
+On the two stateless targets (`worker`, `node-stateless`), four 2025-era scenarios that rely on
+server-to-client requests are skipped; `conformance/stateless-unsupported.yaml` explains why.
+The `node-sessionful` target runs them and must pass them. The fixture reads `LEGACY`
+(`stateless` or `sessionful`) to pick the mode, and prints it on startup.

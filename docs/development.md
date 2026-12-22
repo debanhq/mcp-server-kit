@@ -2,8 +2,11 @@
 
 ## Commands
 
+First run: `npm install && npm run setup`.
+
 | Command                                                          | What it does                                                                    |
 | ---------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| `npm run setup`                                                  | Creates the dev key, then `.env` / `.dev.vars` with `AUTH_JWKS` filled in       |
 | `npm run dev`                                                    | Node server with reload on change, `http://127.0.0.1:8787/mcp`, reads `.env`    |
 | `npm run dev:worker`                                             | Workers runtime via `wrangler dev`, reads `.dev.vars`                           |
 | `npm run dev:auth -- init`                                       | Creates `.dev/signing-key.json` and prints `AUTH_JWKS` for `.env` / `.dev.vars` |
@@ -18,6 +21,21 @@
 
 The dev signing key is for local use only. Never configure `AUTH_JWKS` with it in production.
 
+## Making it your own
+
+After copying the template, rename it in these places (two tests assert the names, so
+`npm test` tells you if you miss them):
+
+| What                                | Where                                                                                                 |
+| ----------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Server name, title, version         | `SERVER_INFO` in `src/mcp/server.ts`; update `tests/integration/transport.test.ts` and `auth.test.ts` |
+| `instructions` shown to clients     | `createServerFactory` in `src/mcp/server.ts`                                                          |
+| Package name, repository, `mcpName` | `package.json` (then run `npm install` to refresh the lockfile)                                       |
+| Worker name and variables           | `wrangler.jsonc`                                                                                      |
+| Registry entry                      | `server.json` (`name` must equal `mcpName`)                                                           |
+| Upstream `user-agent`               | `src/mcp/tools/weather.ts`                                                                            |
+| Security contact, license holder    | `SECURITY.md`, `LICENSE` (keep the MIT notice of the original)                                        |
+
 ## MCP Inspector
 
 [MCP Inspector](https://github.com/modelcontextprotocol/inspector) is the official debugging UI.
@@ -31,7 +49,7 @@ npx @modelcontextprotocol/inspector           # terminal 2, opens the browser
 In the Inspector choose the **Streamable HTTP** transport, URL `http://localhost:8787/mcp`, and
 add the header `Authorization: Bearer <token>` (or paste the token into the bearer token field).
 If the Inspector connects from the browser directly, `ALLOWED_ORIGINS` must contain `localhost`
-(as in `.env.example`); otherwise the server answers `403`.
+(as in `.env.example` and `.dev.vars.example`); otherwise the server answers `403`.
 
 The local dev issuer (`AUTH_ISSUER=http://localhost:8787/dev-issuer`) is only a name for the
 `iss` claim of tokens you mint yourself: nothing answers at that URL, it has no metadata,

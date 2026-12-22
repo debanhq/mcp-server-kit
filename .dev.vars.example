@@ -1,5 +1,7 @@
 # Local overrides for `npm run dev:worker` (wrangler dev). Copy to .dev.vars.
-# Generate AUTH_JWKS with: npm run dev:auth -- init
+# `npm run setup` creates .dev.vars from this file and fills in AUTH_JWKS.
 MCP_SERVER_URL=http://localhost:8787/mcp
 AUTH_ISSUER=http://localhost:8787/dev-issuer
 AUTH_JWKS=
+# Lets MCP Inspector connect from the browser (wrangler.jsonc ships an empty list).
+ALLOWED_ORIGINS=localhost

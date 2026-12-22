@@ -2,6 +2,7 @@
  * Local development authorization: a throwaway signing key plus a token minter, so you can call
  * the server (curl, MCP Inspector, tests) without setting up an identity provider.
  *
+ *   npm run setup                            # init, then write .env and .dev.vars
  *   npm run dev:auth -- init                 # create .dev/signing-key.json, print env vars
  *   npm run dev:auth -- token                # mint a 1h token for sub=dev-user with all scopes
  *   npm run dev:auth -- token --sub alice --scope "notes:read" --ttl 600
@@ -15,13 +16,21 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
 import { parseArgs } from 'node:util'
 import { exportJWK, generateKeyPair, importJWK, type JWK, SignJWT } from 'jose'
+import { applyDevKey, type SetupStatus } from './dev-env.ts'
 
 const KEY_FILE = '.dev/signing-key.json'
 const DEFAULT_ISSUER = 'http://localhost:8787/dev-issuer'
 const DEFAULT_RESOURCE = 'http://localhost:8787/mcp'
 const ALL_SCOPES = 'weather:read notes:read notes:write'
 
-async function init(): Promise<void> {
+const SETUP_MESSAGES: Record<SetupStatus, string> = {
+  written: 'local dev key written to AUTH_JWKS',
+  unchanged: 'already set up',
+  'kept-issuer': 'left as is: AUTH_ISSUER is not the local dev issuer',
+  'kept-jwks': 'left as is: AUTH_JWKS holds your own keys',
+}
+
+async function ensureKey(): Promise<void> {
   if (!existsSync(KEY_FILE)) {
     const { privateKey } = await generateKeyPair('ES256', { extractable: true })
     const jwk = await exportJWK(privateKey)
@@ -31,11 +40,31 @@ async function init(): Promise<void> {
     mkdirSync('.dev', { recursive: true })
     writeFileSync(KEY_FILE, `${JSON.stringify(jwk, null, 2)}\n`, { mode: 0o600 })
   }
-  const jwks = { keys: [publicJwk(loadKey())] }
+}
+
+function devJwks(): string {
+  return JSON.stringify({ keys: [publicJwk(loadKey())] })
+}
+
+async function init(): Promise<void> {
+  await ensureKey()
   console.info('# Add to .env (Node) or .dev.vars (wrangler dev):')
   console.info(`MCP_SERVER_URL=${DEFAULT_RESOURCE}`)
   console.info(`AUTH_ISSUER=${DEFAULT_ISSUER}`)
-  console.info(`AUTH_JWKS='${JSON.stringify(jwks)}'`)
+  console.info(`AUTH_JWKS='${devJwks()}'`)
+}
+
+/** `init`, then create `.env` / `.dev.vars` from their examples and fill in the dev key. */
+async function setup(): Promise<void> {
+  await ensureKey()
+  for (const file of ['.env', '.dev.vars']) {
+    const created = !existsSync(file)
+    const before = readFileSync(created ? `${file}.example` : file, 'utf8')
+    const { content, status } = applyDevKey(before, devJwks(), DEFAULT_ISSUER)
+    if (created || content !== before) writeFileSync(file, content)
+    console.info(`${file}: ${created ? 'created, ' : ''}${SETUP_MESSAGES[status]}`)
+  }
+  console.info('Next: "npm run dev" (Node) or "npm run dev:worker" (Workers runtime).')
 }
 
 function loadKey(): JWK {
@@ -79,11 +108,12 @@ async function token(args: string[]): Promise<void> {
 }
 
 const [command, ...rest] = process.argv.slice(2)
-if (command === 'init') await init()
+if (command === 'setup') await setup()
+else if (command === 'init') await init()
 else if (command === 'token') await token(rest)
 else {
   console.error(
-    'Usage: dev-auth init | dev-auth token [--sub id] [--scope "a b"] [--ttl seconds] [--issuer url] [--audience url]',
+    'Usage: dev-auth setup | dev-auth init | dev-auth token [--sub id] [--scope "a b"] [--ttl seconds] [--issuer url] [--audience url]',
   )
   process.exit(1)
 }

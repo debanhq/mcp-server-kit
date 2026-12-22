@@ -1,7 +1,8 @@
 # Authorization
 
 The MCP server is an **OAuth 2.1 resource server** (MCP authorization spec, 2026-07-28). It does
-not issue tokens: an authorization server (your identity provider) does. MCP clients find it,
+not issue tokens: an authorization server (your identity provider) does. To connect one, follow
+[Connect an authorization server](../README.md#connect-an-authorization-server). MCP clients find it,
 get the user to sign in, and send the resulting access token on every request.
 
 ```

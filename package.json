@@ -30,6 +30,7 @@
     "test": "vitest run",
     "test:watch": "vitest",
     "conformance": "tsx conformance/run.ts",
+    "test:workers": "tsx scripts/workers-auth-smoke.ts",
     "check": "npm run lint && npm run typecheck && npm test && npm run conformance",
     "build": "npm run build:node",
     "check:worker-config": "tsx scripts/check-worker-config.ts"

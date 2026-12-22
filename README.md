@@ -265,6 +265,7 @@ npm run lint         # Biome
 npm run typecheck    # tsc --noEmit (strict)
 npm test             # Vitest unit + integration
 npm run conformance  # official MCP conformance suite on Workers (wrangler dev) and Node
+npm run test:workers # token auth on Workers (wrangler dev) with the default config
 npm run check        # all of the above
 ```
 

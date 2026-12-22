@@ -52,7 +52,7 @@ Tools appear in `tools/list` in registration order, so the list stays stable bet
 (clients cache it). A test pins that list: **add your tool name to the expected array** in
 `tests/integration/transport.test.ts` ("tools/list carries resultType…"), otherwise `npm test`
 fails. Also update the `instructions` string in `createServerFactory` if it should mention the
-new tool.
+new tool. Then run `npm run lint:fix` (the longer array has to be re-wrapped).
 
 Conventions:
 

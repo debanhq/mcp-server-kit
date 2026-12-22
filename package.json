@@ -17,6 +17,7 @@
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx --watch src/node.ts",
     "dev:worker": "wrangler dev",
+    "setup": "tsx scripts/dev-auth.ts setup",
     "start": "node --env-file-if-exists=.env dist/node.mjs",
     "build:node": "esbuild src/node.ts --bundle --platform=node --format=esm --target=node22 --outfile=dist/node.mjs --banner:js=\"import{createRequire}from'module';const require=createRequire(import.meta.url);\"",
     "build:worker": "wrangler deploy --dry-run --outdir dist/worker",

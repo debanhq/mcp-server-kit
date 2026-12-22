@@ -190,6 +190,16 @@ export function loadConfig(
   }
 }
 
+/** Settings that are valid but probably not intended. The Node entry prints them at startup. */
+export function configWarnings({ resourceUrl, auth }: AppConfig): string[] {
+  const local = isLoopback(resourceUrl.hostname) && isLoopback(new URL(auth.issuer).hostname)
+  if (!auth.jwks || local) return []
+  return [
+    'AUTH_JWKS is set, so tokens are verified only against those inline keys: AUTH_JWKS_URL and ' +
+      'issuer discovery are ignored. If it holds the local dev key (check .env), remove it.',
+  ]
+}
+
 const LOOPBACK_HOSTS = ['localhost', '127.0.0.1', '[::1]']
 
 export function isLoopback(hostname: string): boolean {

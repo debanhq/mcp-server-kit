@@ -1,9 +1,10 @@
 import { serve } from '@hono/node-server'
-import { loadConfig } from './config.ts'
+import { configWarnings, loadConfig } from './config.ts'
 import { buildApp } from './http/build.ts'
 import { MemoryNotesStore } from './storage/notes-store.ts'
 
 const config = loadConfig(process.env)
+for (const warning of configWarnings(config)) console.warn(`Warning: ${warning}`)
 const { app, close } = buildApp({
   config,
   notes: new MemoryNotesStore(),

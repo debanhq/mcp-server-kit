@@ -3,6 +3,7 @@ import { generateKeyPair, SignJWT } from 'jose'
 import { beforeAll, describe, expect, it } from 'vitest'
 import {
   createJwtVerifier,
+  discoverJwksUri,
   metadataUrls,
   scopesOf,
   subjectOf,
@@ -142,5 +143,18 @@ describe('metadataUrls', () => {
       'https://tenant.auth0.com/.well-known/oauth-authorization-server',
       'https://tenant.auth0.com/.well-known/openid-configuration',
     ])
+  })
+})
+
+describe('discoverJwksUri', () => {
+  it('does not follow redirects, using a mode the Workers runtime accepts', async () => {
+    const modes: unknown[] = []
+    const redirecting: typeof fetch = async (_input, init) => {
+      modes.push(init?.redirect)
+      return new Response(null, { status: 302, headers: { location: 'https://other.example/' } })
+    }
+    await expect(discoverJwksUri(ISSUER, redirecting)).rejects.toThrow('HTTP 302')
+    // `redirect: 'error'` throws on Workers, which broke discovery there.
+    expect(modes).toEqual(['manual', 'manual'])
   })
 })

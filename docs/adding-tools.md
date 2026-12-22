@@ -40,8 +40,19 @@ export function registerTimeTools(server: McpServer): void {
 }
 ```
 
-Then call `registerTimeTools(server)` in `createServerFactory`. Tools appear in `tools/list` in
-registration order, so the list stays stable between calls (clients cache it).
+Then, in `src/mcp/server.ts`, import it and call it in `createServerFactory`:
+
+```ts
+import { registerTimeTools } from './tools/time.ts'
+// … after the other register calls
+registerTimeTools(server)
+```
+
+Tools appear in `tools/list` in registration order, so the list stays stable between calls
+(clients cache it). A test pins that list: **add your tool name to the expected array** in
+`tests/integration/transport.test.ts` ("tools/list carries resultType…"), otherwise `npm test`
+fails. Also update the `instructions` string in `createServerFactory` if it should mention the
+new tool. Then run `npm run lint:fix` (the longer array has to be re-wrapped).
 
 Conventions:
 
@@ -129,5 +140,41 @@ The fail-fast behaviour is covered by `tests/integration/robustness.test.ts`.
 - The tool through the HTTP app, including scopes and user isolation: an integration test in
   `tests/integration/` using `createTestApp`, `mintToken` and `rpcRequest` from
   `tests/helpers.ts` (see `auth.test.ts` and `transport.test.ts`).
+
+For the example above, `tests/integration/time.test.ts`:
+
+```ts
+import { beforeAll, describe, expect, it } from 'vitest'
+import {
+  createKeys,
+  createTestApp,
+  mintToken,
+  readMessage,
+  resultOf,
+  rpcRequest,
+  type TestKeys,
+} from '../helpers.ts'
+
+describe('current_time', () => {
+  let keys: TestKeys
+  beforeAll(async () => {
+    keys = await createKeys()
+  })
+
+  it('returns the time of a known zone and an error for an unknown one', async () => {
+    const app = createTestApp(keys)
+    const token = await mintToken(keys)
+    const call = async (timeZone: string) => {
+      const params = { name: 'current_time', arguments: { timeZone } }
+      const request = rpcRequest('tools/call', params, { token, name: 'current_time' })
+      return resultOf(await readMessage(await app.app.fetch(request)))
+    }
+    expect(await call('Europe/Berlin')).toMatchObject({
+      structuredContent: { timeZone: 'Europe/Berlin' },
+    })
+    expect(await call('Nowhere/City')).toMatchObject({ isError: true })
+  })
+})
+```
 
 Run `npm run check` before you push.

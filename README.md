@@ -1,14 +1,19 @@
 # MCP Server Kit
 
-A production-ready TypeScript template for building, securing and deploying **remote MCP
-servers**: Streamable HTTP on the **MCP 2026-07-28** protocol, backward compatible with
-2025-11-25 and 2025-06-18 clients, protected as an **OAuth 2.1 resource server**, and deployable
-to **Cloudflare Workers** or **Node** from one codebase.
+TypeScript template for **remote MCP servers** (Streamable HTTP, OAuth 2.1) on Cloudflare Workers or Node.
 
-It is developer tooling: a server-side template and the auth plumbing around it. You bring the
-tools; the kit handles the protocol, authorization and deployment. MCP clients such as Claude,
-ChatGPT, Cursor or VS Code call your server on behalf of their users.
+- **For:** developers and coding agents building an HTTP MCP server in TypeScript that signs users in with OAuth.
+- **Not for:** stdio-only local servers, non-TypeScript stacks, or if you need login, API keys or billing built in.
+- **Start** (Node 22.12+): `git clone https://github.com/mvoties/mcp-server-kit.git && cd mcp-server-kit && npm install && npm run setup && npm run dev`
+- **No authorization server included:** this is a resource server only. Bring a third-party one: [connect it](#connect-an-authorization-server).
+- **Already written for you:** MCP transport, token verification and scopes, Host/Origin checks, example tools, tests, conformance runner, CI, deploy config.
+- **[Known limits](#known-limits):** no rate limiting; Node keeps example notes in memory; 2025-era server-pushed requests need Node session mode.
 
+It is developer tooling: you bring the tools; the kit handles the protocol, authorization checks
+and deployment. MCP clients such as Claude, ChatGPT, Cursor or VS Code call your server on behalf
+of their users.
+
+- Speaks the **MCP 2026-07-28** protocol and still serves 2025-11-25 and 2025-06-18 clients.
 - Built on the official MCP TypeScript SDK v2 (`@modelcontextprotocol/server` 2.6) and Hono.
 - Checked in CI with the official conformance suite (`@modelcontextprotocol/conformance` 0.2.0)
   on both the Workers runtime and Node.
@@ -46,24 +51,19 @@ ChatGPT, Cursor or VS Code call your server on behalf of their users.
 
 ## Quick start
 
-Requires Node 22.12+.
+Requires Node 22.12+. No account or identity provider needed for local development.
 
 ```bash
 git clone https://github.com/mvoties/mcp-server-kit.git
 cd mcp-server-kit
 npm install
-
-# Local signing key + env vars, so you can call the server without an identity provider
-npm run dev:auth -- init     # prints MCP_SERVER_URL, AUTH_ISSUER and AUTH_JWKS
-cp .env.example .env         # paste the AUTH_JWKS line from above into .env
-
-npm run dev                  # Node, http://127.0.0.1:8787/mcp
-# or
-cp .dev.vars.example .dev.vars   # paste AUTH_JWKS here too
-npm run dev:worker               # Cloudflare Workers runtime (workerd), same port
+npm run setup        # local signing key, .env and .dev.vars; keeps what you already set
+npm run dev          # Node, http://127.0.0.1:8787/mcp (keeps running)
+# or: npm run dev:worker   # Cloudflare Workers runtime (workerd), same port
 ```
 
-Call it:
+Wait for `MCP server listening` (Workers: `Ready on`), then call it from a **second terminal** in
+the same directory:
 
 ```bash
 TOKEN=$(npm run -s dev:auth -- token)
@@ -76,9 +76,29 @@ curl -s http://localhost:8787/mcp \
   -d '{"jsonrpc":"2.0","id":1,"method":"tools/call","params":{"name":"convert_units","arguments":{"value":10,"from":"km","to":"mi"},"_meta":{"io.modelcontextprotocol/protocolVersion":"2026-07-28","io.modelcontextprotocol/clientCapabilities":{}}}}'
 ```
 
+The result contains `10 km = 6.213711922 mi`. If port 8787 is taken, `npm run dev` prints
+`EADDRINUSE` and keeps waiting instead of exiting: start it with `PORT=8788 npm run dev` (Workers:
+`npm run dev:worker -- --port 8788`) and change the port in the curl URL.
+
 Without a token you get `401` with a `WWW-Authenticate` header pointing to
 `/.well-known/oauth-protected-resource/mcp`, which is how MCP clients discover your
 authorization server. To debug interactively, see [Testing with MCP Inspector](docs/development.md#mcp-inspector).
+
+## Connect an authorization server
+
+The server never issues tokens and has no login page: it verifies JWT access tokens issued by an
+OAuth / OIDC provider that you choose.
+
+1. At the provider, register an API / resource whose audience is exactly your endpoint URL (the
+   value of `MCP_SERVER_URL`), with the scopes `weather:read`, `notes:read` and `notes:write`.
+   Make sure your MCP clients can register with the provider, see
+   [Choosing an identity provider](docs/authorization.md#choosing-an-identity-provider).
+2. Set `AUTH_ISSUER` to the provider's issuer URL. Local runs read `.env` (Node) or `.dev.vars`
+   (`wrangler dev`, which overrides `wrangler.jsonc`): change it there and **empty `AUTH_JWKS`**,
+   because an inline key replaces the provider's keys. Deployed Workers read `wrangler.jsonc`.
+3. Restart and check `http://localhost:8787/.well-known/oauth-protected-resource/mcp`:
+   `authorization_servers` must show your issuer. The signing keys are discovered from the issuer
+   metadata on the first request with a token (or set `AUTH_JWKS_URL`).
 
 ## Free vs Pro
 
@@ -154,6 +174,20 @@ product: your own authorization server, API keys, metering, quotas, billing and 
 - Checkout runs on Polar. The seller name shown on the checkout page is **"Deban"**: that is
   the Polar account of Mvoties.
 
+## Known limits
+
+- **Resource server only.** No authorization server, login or consent page, API keys, usage
+  metering or billing (see [Free vs Pro](#free-vs-pro)).
+- **No rate limiting.** Add it in front of the server or in your app.
+- **Example storage is for demos.** Notes live in memory on Node (lost on restart) and in
+  eventually consistent KV on Workers.
+- **2025-era clients** get no server-pushed sampling or elicitation on Workers or in Node's
+  default mode, see [Compatibility](#compatibility-of-2025-era-clients).
+- **Local dev tokens are not an OAuth flow.** A client that tries to sign in by itself after a
+  `401` cannot use the dev issuer; paste a minted token as a header.
+- **Microsoft Entra ID** v2.0 access tokens are not accepted, see
+  [docs/authorization.md](docs/authorization.md#choosing-an-identity-provider).
+
 ## Compatibility of 2025-era clients
 
 `LEGACY_CLIENTS` selects how 2025-11-25 / 2025-06-18 clients (initialize handshake) are served:
@@ -226,6 +260,7 @@ scripts/dev-auth.ts     local signing key and token minter
 ## Development
 
 ```bash
+npm run setup        # first run: local dev key, .env and .dev.vars
 npm run lint         # Biome
 npm run typecheck    # tsc --noEmit (strict)
 npm test             # Vitest unit + integration

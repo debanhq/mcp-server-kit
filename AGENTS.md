@@ -9,6 +9,22 @@ clients still served), OAuth 2.1 resource server, deployable to Cloudflare Worke
 the same code. Built on the official MCP TypeScript SDK v2 (`@modelcontextprotocol/server`) and
 Hono 4. See `docs/compliance.md` for the spec requirements and where each is tested.
 
+## First-time setup
+
+```bash
+npm ci               # Node 22.12+ (.nvmrc: 22)
+npm run setup        # dev signing key + .env / .dev.vars; no account needed, safe to re-run
+npm test             # no network or credentials needed
+```
+
+- `npm run dev` / `dev:worker` never exit: run them in the background and wait for
+  `MCP server listening` / `Ready on`. On `EADDRINUSE` the Node watcher stays alive without
+  listening; use `PORT=8788 npm run dev`.
+- To call the running server, use the curl command in `README.md` (Quick start). `convert_units`
+  works offline; `get_weather` makes a real request to Open-Meteo.
+- Deploying, `wrangler login`, KV creation and registry publishing need the owner's accounts:
+  ask before doing any of them.
+
 ## Commands
 
 ```bash
@@ -43,6 +59,18 @@ conformance/                 fixture.ts (scenario tools), everything-server.ts (
 scripts/                     dev-auth.ts, check-worker-config.ts (+ worker-config.ts)
 schemas/                     vendored MCP Registry server.json schema (do not reformat)
 ```
+
+## What to change, what to leave
+
+- **Yours to change:** `src/mcp/` (tools, server name), `src/auth/scopes.ts`, `src/storage/`,
+  `src/worker.ts` / `src/node.ts` (wiring), `wrangler.jsonc`, `server.json`, tests and docs.
+  Adding a tool: `docs/adding-tools.md`. Renaming the template: `docs/development.md`.
+- **Change only with a reason and a test:** `src/auth/`, `src/http/`, `src/config.ts`: they carry
+  the security checks and spec behaviour listed in `docs/compliance.md`.
+- **Leave alone:** `schemas/` (vendored), `package-lock.json` by hand, tool names in
+  `conformance/fixture.ts`. Never commit `.env`, `.dev.vars` or `.dev/`.
+- Wrangler may print a banner suggesting the `cf` CLI. This repo uses Wrangler; don't migrate
+  unless the user asks.
 
 ## Rules
 

@@ -8,6 +8,16 @@ Before deploying, decide the **canonical URL** of your endpoint, e.g.
 must put in tokens, and what users paste into their MCP client. Changing it later invalidates
 issued tokens.
 
+## Check without an account
+
+These need no Cloudflare account, no identity provider and deploy nothing:
+
+```bash
+npm run build                 # Node bundle in dist/node.mjs
+npm run build:worker          # Worker bundle (wrangler dry run) in dist/worker
+npm run check:worker-config   # fails until wrangler.jsonc has your own values
+```
+
 ## Cloudflare Workers
 
 1. Authenticate and create the KV namespace used by the notes example:
@@ -59,6 +69,11 @@ MCP_SERVER_URL=https://mcp.example.com/mcp \
 AUTH_ISSUER=https://your-tenant.example.com/ \
 HOST=0.0.0.0 PORT=8080 npm start
 ```
+
+**`npm start` also reads `.env`.** In a checkout where you ran `npm run setup`, that file holds
+the local dev key in `AUTH_JWKS`, which replaces your provider's keys: your provider's tokens are
+refused and tokens signed with the dev key are accepted. Deploy from a clean checkout, or empty
+`AUTH_JWKS` in `.env` first. The server prints a warning at startup in this case.
 
 ### Docker
 

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ConfigError, canonicalResourceUrl, loadConfig } from '../../src/config.ts'
+import { ConfigError, canonicalResourceUrl, configWarnings, loadConfig } from '../../src/config.ts'
 
 const base = {
   MCP_SERVER_URL: 'https://mcp.example.com/mcp',
@@ -69,5 +69,28 @@ describe('loopback hosts', () => {
 
   it('does not add loopback names for a public MCP_SERVER_URL', () => {
     expect(loadConfig(base).allowedHosts).toEqual(['mcp.example.com'])
+  })
+})
+
+describe('configWarnings', () => {
+  const jwks = JSON.stringify({ keys: [{ kty: 'EC', kid: 'dev-1' }] })
+  const local = {
+    MCP_SERVER_URL: 'http://localhost:8787/mcp',
+    AUTH_ISSUER: 'http://localhost:8787/dev-issuer',
+  }
+
+  it('is silent for the local dev setup and when AUTH_JWKS is unset', () => {
+    expect(configWarnings(loadConfig({ ...local, AUTH_JWKS: jwks }))).toEqual([])
+    expect(configWarnings(loadConfig(base))).toEqual([])
+  })
+
+  it('flags inline keys once the URL or the issuer is not local', () => {
+    for (const overrides of [
+      { MCP_SERVER_URL: base.MCP_SERVER_URL },
+      { AUTH_ISSUER: base.AUTH_ISSUER },
+    ]) {
+      const config = loadConfig({ ...local, ...overrides, AUTH_JWKS: jwks })
+      expect(configWarnings(config)).toEqual([expect.stringContaining('AUTH_JWKS is set')])
+    }
   })
 })

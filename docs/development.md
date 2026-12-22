@@ -79,6 +79,20 @@ are unauthenticated; the auth layer is covered by `tests/integration/auth.test.t
 Run a subset with `npm run conformance -- --target node-stateless --leg 2026-07-28`. Results are
 written to `results/`.
 
+## Authentication on the Workers runtime
+
+`npm run test:workers` (`scripts/workers-auth-smoke.ts`, CI job "Authentication on the Workers
+runtime") starts the Worker with `wrangler dev` and the default `wrangler.jsonc` (no
+`AUTH_JWKS_URL`) against a local stub authorization server, and checks that a valid access
+token is accepted after the key set is discovered from the RFC 8414 metadata, that a forged
+token gets 401, and that an issuer whose metadata redirects gets 503 + `Retry-After` without
+the redirect being followed.
+
+It exists because the other suites could not catch a runtime difference: unit tests run on
+Node, whose `fetch` accepts `redirect: 'error'` while workerd throws on it, and the conformance
+fixture runs with authentication off. That combination let every authenticated request on
+Workers fail with 503 when `AUTH_JWKS_URL` was unset (fixed in PR #1).
+
 On the two stateless targets (`worker`, `node-stateless`), four 2025-era scenarios that rely on
 server-to-client requests are skipped; `conformance/stateless-unsupported.yaml` explains why.
 The `node-sessionful` target runs them and must pass them.

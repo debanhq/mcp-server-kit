@@ -35,6 +35,7 @@ npm run lint           # Biome (lint + format check). Auto-fix: npm run lint:fix
 npm run typecheck      # tsc --noEmit (TypeScript 7, strict)
 npm test               # Vitest unit + integration
 npm run conformance    # official MCP conformance suite on Workers and Node
+npm run test:workers   # token auth on workerd with the default config (metadata discovery)
 npm run check:worker-config   # validate wrangler.jsonc (run by npm run deploy)
 npm run check          # everything CI runs
 ```
@@ -97,6 +98,9 @@ schemas/                     vendored MCP Registry server.json schema (do not re
 - **Spec behaviour belongs to the SDK.** Do not re-implement header/version validation or session
   handling; configure `createMcpHandler` instead. If you change transport code, run
   `npm run conformance`.
+- **Outbound `fetch` must work on workerd.** Never use `redirect: 'error'` (workerd rejects it);
+  to refuse redirects use `redirect: 'manual'` and treat a 3xx as an error. Node accepts options
+  workerd does not, so run `npm run test:workers` after touching `src/auth/` or any `fetch` call.
 - **Conformance fixture:** `conformance/fixture.ts` mirrors the SDK's conformance server; keep its
   tool names and behaviour. `conformance/stateless-unsupported.yaml` may only shrink.
 - **Product wording:** this is developer tooling (a server template and auth infrastructure).

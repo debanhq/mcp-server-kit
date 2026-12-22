@@ -157,7 +157,8 @@ export async function discoverJwksUri(
     try {
       const response = await fetchImpl(url, {
         headers: { accept: 'application/json' },
-        redirect: 'error',
+        // Redirects are not followed: a 3xx is not `ok`. Workers reject `redirect: 'error'`.
+        redirect: 'manual',
         signal: AbortSignal.timeout(DISCOVERY_TIMEOUT_MS),
       })
       if (!response.ok) {

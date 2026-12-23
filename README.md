@@ -1,4 +1,6 @@
 # MCP Server Kit
+[![Indexed on TensorBlock MCP Index](https://mcp-index.tensorblock.co/v1/servers/github-mvoties-mcp-server-kit-1057b9e5/badge.svg)](https://www.tensorblock.co/mcp/servers/github-mvoties-mcp-server-kit-1057b9e5)
+
 
 TypeScript template for **remote MCP servers** (Streamable HTTP, OAuth 2.1) on Cloudflare Workers or Node.
 

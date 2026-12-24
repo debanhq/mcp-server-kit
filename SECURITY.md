@@ -10,7 +10,7 @@ you report an issue.
 Please **do not** open a public issue for security problems.
 
 Report vulnerabilities privately through GitHub:
-[Security → Report a vulnerability](https://github.com/mvoties/mcp-server-kit/security/advisories/new).
+[Security → Report a vulnerability](https://github.com/debanhq/mcp-server-kit/security/advisories/new).
 
 Include a description of the issue, steps to reproduce it and the impact you expect. We aim to
 acknowledge reports within 3 business days and will keep you updated until a fix is released.

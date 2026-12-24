@@ -226,5 +226,5 @@ Step-by-step articles built on this kit:
 
 ## License
 
-[MIT](LICENSE) © Mvoties. The conformance fixture in `conformance/fixture.ts` is adapted from
+[MIT](LICENSE) © Deban. The conformance fixture in `conformance/fixture.ts` is adapted from
 the MCP TypeScript SDK (MIT, © Anthropic, PBC).

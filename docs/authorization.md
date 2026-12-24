@@ -123,6 +123,5 @@ the client sends back (a note id, a cursor, a session id) as proof of identity.
 
 ## Built-in authorization server
 
-This edition connects to an external provider. The Pro edition adds a built-in OAuth 2.1
-authorization server (CIMD, optional DCR, consent screen, refresh token rotation, `iss` in
-authorization responses) and API keys; see [Free vs Pro](../README.md#free-vs-pro).
+This edition has none: it connects to an external provider. The Pro edition is no longer on sale.
+The free, MIT-licensed edition is maintained.

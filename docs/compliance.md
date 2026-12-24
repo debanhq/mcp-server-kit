@@ -76,8 +76,6 @@ for them (see [authorization.md](authorization.md#choosing-an-identity-provider)
 | A9  | HTTPS everywhere, short-lived tokens, refresh rotation, `resource` → audience | Server side: `https` enforced for `MCP_SERVER_URL` / `AUTH_ISSUER` outside localhost, audience check (A3). Token lifetimes and rotation: your identity provider |
 | A10 | Per-client consent when proxying an upstream IdP                              | Not applicable: the kit does not proxy an IdP                                                                                                                   |
 
-The Pro edition ships its own authorization server covering A6–A10.
-
 ## Conformance results
 
 `npm run conformance` must pass in CI. Current state (conformance 0.2.0):

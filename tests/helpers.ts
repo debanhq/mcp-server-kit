@@ -49,13 +49,15 @@ export async function mintToken(keys: TestKeys, options: TokenOptions = {}): Pro
 }
 
 export function testConfig(keys: TestKeys, overrides: Record<string, string> = {}): AppConfig {
-  return loadConfig({
+  const env = {
     MCP_SERVER_URL: RESOURCE,
     AUTH_ISSUER: ISSUER,
     AUTH_JWKS: JSON.stringify(keys.jwks),
     ALLOWED_ORIGINS: 'app.example.test',
     ...overrides,
-  })
+  }
+  // Tests serve a public-looking URL with a throwaway key, which a real server refuses.
+  return loadConfig(env, { skipProductionChecks: true })
 }
 
 export interface TestApp extends McpApp {

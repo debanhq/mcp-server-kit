@@ -19,7 +19,9 @@ First run: `npm install && npm run setup`.
 | `npm run build`                                                  | Node bundle in `dist/node.mjs`                                                  |
 | `npm run build:worker`                                           | Worker bundle (wrangler dry run) in `dist/worker`                               |
 
-The dev signing key is for local use only. Never configure `AUTH_JWKS` with it in production.
+The dev signing key is for local use only. A production server (public `MCP_SERVER_URL` or
+`NODE_ENV=production`) refuses to start with `AUTH_JWKS` set or with a local issuer, see
+[Production checks](configuration.md#production-checks).
 
 ## Making it your own
 

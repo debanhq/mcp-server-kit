@@ -70,10 +70,16 @@ AUTH_ISSUER=https://your-tenant.example.com/ \
 HOST=0.0.0.0 PORT=8080 npm start
 ```
 
-**`npm start` also reads `.env`.** In a checkout where you ran `npm run setup`, that file holds
-the local dev key in `AUTH_JWKS`, which replaces your provider's keys: your provider's tokens are
-refused and tokens signed with the dev key are accepted. Deploy from a clean checkout, or empty
-`AUTH_JWKS` in `.env` first. The server prints a warning at startup in this case.
+**The dev setup cannot go to production.** A server is production when `NODE_ENV=production`
+(the Docker image sets it) or `MCP_SERVER_URL` is not a local address. It then refuses to start
+(a Worker answers `500 server_misconfigured`) if `AUTH_JWKS` is set or `AUTH_ISSUER` is local.
+`npm start` also reads `.env`, so in a checkout where you ran `npm run setup`, empty `AUTH_JWKS`
+there first, or deploy from a clean checkout.
+
+If a server older than v0.1.1 ran with the dev key in `AUTH_JWKS`, anyone holding
+`.dev/signing-key.json` could sign tokens for any user. Remove `AUTH_JWKS`, restart or redeploy
+(this invalidates every token signed with that key), then delete `.dev/` and run
+`npm run setup` again for local development.
 
 ### Docker
 

@@ -163,7 +163,7 @@ product: your own authorization server, API keys, metering, quotas, billing and 
 
 |            | Pro Solo                                                                                         | Pro Team                                                                                         |
 | ---------- | ------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------ |
-| Price      | $149, **early-bird $99** for the first 50 orders                                                 | $299, **early-bird $249** for the first 50 orders                                                |
+| Price      | $29                                                                                              | $59                                                                                              |
 | Developers | 1                                                                                                | Up to 10                                                                                         |
 | Buy        | 👉 **[Buy Pro Solo](https://buy.polar.sh/polar_cl_N2jrY8Y9tZGRqbPXokw1KJFuaWgn0ujDRnYSX2mkn3z)** | 👉 **[Buy Pro Team](https://buy.polar.sh/polar_cl_nvQknWYZxQUbSTZZo0ZoGJ6FSBqzgNAehEg3h3NU3jD)** |
 

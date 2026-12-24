@@ -35,8 +35,9 @@ export const envSchema = z.object({
    */
   AUTH_JWKS_URL: httpUrl.optional(),
   /**
-   * Inline JWKS JSON (public keys only). Takes precedence over `AUTH_JWKS_URL`; meant for local
+   * Inline JWKS JSON (public keys only). Takes precedence over `AUTH_JWKS_URL`; only for local
    * development with `npm run dev:auth -- init` / `npm run dev:auth -- token` and for tests.
+   * Refused in production (see `productionReason`).
    */
   AUTH_JWKS: z.string().optional(),
   /** Authorization servers advertised in the protected resource metadata. Defaults to the issuer. */
@@ -56,6 +57,8 @@ export const envSchema = z.object({
   LEGACY_CLIENTS: z.enum(['stateless', 'sessionful', 'reject']).default('stateless'),
   /** Human-readable documentation of this server, advertised as `resource_documentation` (RFC 9728). */
   RESOURCE_DOCUMENTATION_URL: httpUrl.optional(),
+  /** `production` applies the production checks even when `MCP_SERVER_URL` is local. */
+  NODE_ENV: z.string().optional(),
   /** Base URL of the weather API used by the `get_weather` example tool. */
   WEATHER_API_URL: httpUrl.default('https://api.open-meteo.com'),
   /** Base URL of the geocoding API used by the `get_weather` example tool. */
@@ -131,6 +134,21 @@ export class ConfigError extends Error {
 export interface LoadConfigOptions {
   /** Target runtime. On `workers`, options that need shared process memory are refused. */
   runtime?: 'node' | 'workers'
+  /**
+   * Tests only: they serve a public-looking `MCP_SERVER_URL` with a throwaway key or a local stub
+   * issuer. Entry points never set it.
+   */
+  skipProductionChecks?: boolean
+}
+
+/**
+ * Why this configuration counts as production, or undefined for local development. A public
+ * `MCP_SERVER_URL` is enough: `npm start` and Workers do not set `NODE_ENV`.
+ */
+function productionReason(resourceUrl: URL, nodeEnv: string | undefined): string | undefined {
+  if (nodeEnv === 'production') return 'NODE_ENV=production'
+  if (!isLoopback(resourceUrl.hostname)) return `MCP_SERVER_URL is ${resourceUrl.href}`
+  return undefined
 }
 
 export function loadConfig(
@@ -163,6 +181,26 @@ export function loadConfig(
   }
 
   const jwks = parseJwks(env.AUTH_JWKS)
+
+  const production = productionReason(resourceUrl, env.NODE_ENV)
+  if (production && !options.skipProductionChecks) {
+    const problems: string[] = []
+    if (isLoopback(new URL(issuer).hostname)) {
+      problems.push(
+        `AUTH_ISSUER is a local address (${issuer}), which is only for development. Set it to your authorization server.`,
+      )
+    }
+    if (jwks) {
+      problems.push(
+        'AUTH_JWKS is set. Inline keys (such as the dev key from "npm run setup") replace your authorization server\'s keys: whoever holds the private half can sign a token for any user. Remove AUTH_JWKS from .env and every other place this server reads variables; keys are then loaded from AUTH_ISSUER or AUTH_JWKS_URL.',
+      )
+    }
+    if (problems.length > 0) {
+      throw new ConfigError(
+        `Refusing to start in production (${production}):\n${problems.map((p) => `  ${p}`).join('\n')}`,
+      )
+    }
+  }
 
   return {
     resourceUrl,

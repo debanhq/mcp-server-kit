@@ -44,7 +44,11 @@ afterAll(() => {
 
 async function call(issuer: string) {
   const app = buildApp({
-    config: loadConfig({ MCP_SERVER_URL: RESOURCE, AUTH_ISSUER: issuer }),
+    // The stub issuer is local, which a real server behind a public URL refuses.
+    config: loadConfig(
+      { MCP_SERVER_URL: RESOURCE, AUTH_ISSUER: issuer },
+      { skipProductionChecks: true },
+    ),
     notes: new MemoryNotesStore(),
   }).app
   return app.fetch(rpcRequest('tools/list', {}, { token: await mintToken(keys, { issuer }) }))

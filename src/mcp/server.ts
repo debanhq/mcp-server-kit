@@ -7,7 +7,7 @@ import { registerWeatherTools, type WeatherDeps } from './tools/weather.ts'
 export const SERVER_INFO = {
   name: 'mcp-server-kit',
   title: 'MCP Server Kit example server',
-  version: '0.1.0',
+  version: '0.1.1',
 } as const
 
 export interface ServerDeps extends WeatherDeps {

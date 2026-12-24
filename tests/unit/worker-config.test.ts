@@ -32,6 +32,14 @@ describe('checkWorkerConfig', () => {
     expect(checkWorkerConfig(broken).join('\n')).toMatch(/must use https/)
   })
 
+  it('rejects inline AUTH_JWKS (the local dev key) before a deploy', () => {
+    const withDevKey = ready.replace(
+      '"AUTH_ISSUER": "https://login.acme.dev/",',
+      '"AUTH_ISSUER": "https://login.acme.dev/", "AUTH_JWKS": "{\\"keys\\":[{\\"kty\\":\\"EC\\"}]}",',
+    )
+    expect(checkWorkerConfig(withDevKey).join('\n')).toMatch(/AUTH_JWKS is set/)
+  })
+
   it('rejects LEGACY_CLIENTS=sessionful, which needs shared memory (Node only)', () => {
     const sessionful = ready.replace(
       '"AUTH_ISSUER": "https://login.acme.dev/",',

@@ -88,6 +88,8 @@ schemas/                     vendored MCP Registry server.json schema (do not re
   - Key per-user data by that id; ids returned to clients come from `newHandle()`.
   - Protect tools with `scopeChallenge: requireScopes(...)`; new scopes go in `src/auth/scopes.ts`
     (`SUPPORTED_SCOPES`; add to `BASIC_SCOPES` only what most users need on first sign-in).
+  - Production (`NODE_ENV=production` or a public `MCP_SERVER_URL`) refuses `AUTH_JWKS` and a
+    local issuer; `loadConfig`'s `skipProductionChecks` is for tests only.
   - Never forward the client's access token upstream, never relax the audience check, never
     accept HMAC or `none` JWTs. A JWKS/metadata outage is `503`, never `401`.
   - Tools that need user input return `inputRequired(...)`; never call `ctx.mcpReq.elicitInput()`

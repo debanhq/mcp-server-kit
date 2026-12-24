@@ -84,13 +84,39 @@ describe('configWarnings', () => {
     expect(configWarnings(loadConfig(base))).toEqual([])
   })
 
-  it('flags inline keys once the URL or the issuer is not local', () => {
-    for (const overrides of [
-      { MCP_SERVER_URL: base.MCP_SERVER_URL },
-      { AUTH_ISSUER: base.AUTH_ISSUER },
-    ]) {
-      const config = loadConfig({ ...local, ...overrides, AUTH_JWKS: jwks })
-      expect(configWarnings(config)).toEqual([expect.stringContaining('AUTH_JWKS is set')])
-    }
+  it('flags inline keys when a local server points at a real issuer', () => {
+    const config = loadConfig({ ...local, AUTH_ISSUER: base.AUTH_ISSUER, AUTH_JWKS: jwks })
+    expect(configWarnings(config)).toEqual([expect.stringContaining('AUTH_JWKS is set')])
+  })
+})
+
+describe('production checks', () => {
+  const jwks = JSON.stringify({ keys: [{ kty: 'EC', kid: 'dev-1' }] })
+  const localUrl = 'http://localhost:8787/mcp'
+  const localIssuer = 'http://localhost:8787/dev-issuer'
+
+  it('refuses inline keys behind a public URL or with NODE_ENV=production', () => {
+    expect(() => loadConfig({ ...base, AUTH_JWKS: jwks })).toThrow(/AUTH_JWKS is set/)
+    expect(() =>
+      loadConfig({ ...base, MCP_SERVER_URL: localUrl, NODE_ENV: 'production', AUTH_JWKS: jwks }),
+    ).toThrow(/NODE_ENV=production[\s\S]*AUTH_JWKS is set/)
+  })
+
+  it('refuses a local issuer behind a public URL or with NODE_ENV=production', () => {
+    expect(() => loadConfig({ ...base, AUTH_ISSUER: localIssuer })).toThrow(
+      /AUTH_ISSUER is a local/,
+    )
+    expect(() =>
+      loadConfig({ MCP_SERVER_URL: localUrl, AUTH_ISSUER: localIssuer, NODE_ENV: 'production' }),
+    ).toThrow(/AUTH_ISSUER is a local/)
+  })
+
+  it('accepts a real configuration, with AUTH_JWKS left empty as in .env.example', () => {
+    expect(() => loadConfig({ ...base, NODE_ENV: 'production', AUTH_JWKS: '' })).not.toThrow()
+  })
+
+  it('keeps the local dev setup working', () => {
+    const env = { MCP_SERVER_URL: localUrl, AUTH_ISSUER: localIssuer, AUTH_JWKS: jwks }
+    expect(() => loadConfig({ ...env, NODE_ENV: 'development' })).not.toThrow()
   })
 })

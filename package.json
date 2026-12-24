@@ -9,7 +9,7 @@
     "type": "git",
     "url": "git+https://github.com/debanhq/mcp-server-kit.git"
   },
-  "mcpName": "io.github.mvoties/mcp-server-kit",
+  "mcpName": "io.github.debanhq/mcp-server-kit",
   "type": "module",
   "engines": {
     "node": ">=22.12.0"

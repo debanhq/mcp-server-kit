@@ -135,7 +135,7 @@ For local development a `localhost` `MCP_SERVER_URL` accepts `localhost`, `127.0
 The official registry (`registry.modelcontextprotocol.io`) lists servers by name. This
 repository ships:
 
-- `server.json`: the registry entry (`io.github.mvoties/mcp-server-kit`). For your own server,
+- `server.json`: the registry entry (`io.github.debanhq/mcp-server-kit`). For your own server,
   change `name` to `io.github.<your-github-user-or-org>/<server>` and keep `mcpName` in
   `package.json` in sync.
 - `.github/workflows/publish-mcp-registry.yml`: runs only when started by hand (Actions → Publish

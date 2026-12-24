@@ -218,11 +218,11 @@ requirement of the MCP specification is met and tested: [docs/compliance.md](doc
 
 Step-by-step articles built on this kit:
 
-- [MCP Protected Resource Metadata (RFC 9728): How a Remote MCP Server Goes from 401 to Access Token](https://debanian.github.io/tutorials/mcp-protected-resource-metadata/)
-- [MCP Server JWT Authentication: Verify Access Tokens and the OAuth Audience (RFC 8707)](https://debanian.github.io/tutorials/mcp-server-jwt-authentication-audience/)
-- [MCP insufficient_scope and Step-Up Authorization: Per-Tool Scopes in a TypeScript MCP Server](https://debanian.github.io/tutorials/mcp-per-tool-scopes-insufficient-scope/)
-- [MCP Conformance Tests in CI: Running the Official Suite Against a TypeScript Server on Node and Cloudflare Workers](https://debanian.github.io/tutorials/mcp-conformance-tests-ci/)
-- [Hono MCP Server on Cloudflare Workers and Node: Stateless Streamable HTTP in TypeScript (MCP 2026-07-28)](https://debanian.github.io/tutorials/hono-mcp-server-streamable-http-cloudflare-workers/)
+- [MCP Protected Resource Metadata (RFC 9728): How a Remote MCP Server Goes from 401 to Access Token](https://deban.app/tutorials/mcp-protected-resource-metadata/)
+- [MCP Server JWT Authentication: Verify Access Tokens and the OAuth Audience (RFC 8707)](https://deban.app/tutorials/mcp-server-jwt-authentication-audience/)
+- [MCP insufficient_scope and Step-Up Authorization: Per-Tool Scopes in a TypeScript MCP Server](https://deban.app/tutorials/mcp-per-tool-scopes-insufficient-scope/)
+- [MCP Conformance Tests in CI: Running the Official Suite Against a TypeScript Server on Node and Cloudflare Workers](https://deban.app/tutorials/mcp-conformance-tests-ci/)
+- [Hono MCP Server on Cloudflare Workers and Node: Stateless Streamable HTTP in TypeScript (MCP 2026-07-28)](https://deban.app/tutorials/hono-mcp-server-streamable-http-cloudflare-workers/)
 
 ## License
 

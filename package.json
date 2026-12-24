@@ -4,10 +4,10 @@
   "private": true,
   "description": "Open-source template for building, securing and deploying remote MCP servers (MCP 2026-07-28, OAuth 2.1 resource server) on Cloudflare Workers and Node.",
   "license": "MIT",
-  "author": "Mvoties",
+  "author": "Deban",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/mvoties/mcp-server-kit.git"
+    "url": "git+https://github.com/debanhq/mcp-server-kit.git"
   },
   "mcpName": "io.github.mvoties/mcp-server-kit",
   "type": "module",

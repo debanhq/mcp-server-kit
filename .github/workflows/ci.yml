@@ -91,13 +91,21 @@ jobs:
       - name: Smoke test the image
         run: |
           set -euo pipefail
-          docker run -d --name mcp -p 8080:8080 \
+          # The image is production (NODE_ENV): it must refuse the local development setup.
+          if timeout 30 docker run --rm \
             -e MCP_SERVER_URL=http://localhost:8080/mcp \
-            -e AUTH_ISSUER=http://localhost:9000 \
+            -e AUTH_ISSUER=http://localhost:8787/dev-issuer \
+            mcp-server-kit:ci > refused.log 2>&1; then
+            echo 'the image started with a local issuer'; exit 1
+          fi
+          grep 'AUTH_ISSUER is a local address' refused.log
+          docker run -d --name mcp -p 8080:8080 \
+            -e MCP_SERVER_URL=https://mcp.example.test/mcp \
+            -e AUTH_ISSUER=https://auth.example.test/ \
             mcp-server-kit:ci
           for i in $(seq 1 30); do curl -fsS http://localhost:8080/healthz && break; sleep 1; done
-          curl -fsS http://localhost:8080/.well-known/oauth-protected-resource/mcp
+          curl -fsS -H 'host: mcp.example.test' http://localhost:8080/.well-known/oauth-protected-resource/mcp
           status=$(curl -s -o /dev/null -w '%{http_code}' -X POST http://localhost:8080/mcp \
-            -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
+            -H 'host: mcp.example.test' -H 'content-type: application/json' -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}')
           test "$status" = 401
           docker rm -f mcp

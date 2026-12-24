@@ -3,7 +3,7 @@ import { configWarnings, loadConfig } from './config.ts'
 import { buildApp } from './http/build.ts'
 import { MemoryNotesStore } from './storage/notes-store.ts'
 
-const config = loadConfig(process.env)
+const config = loadConfig(process.env, { runtime: 'node' })
 for (const warning of configWarnings(config)) console.warn(`Warning: ${warning}`)
 const { app, close } = buildApp({
   config,

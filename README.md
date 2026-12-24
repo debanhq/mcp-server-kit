@@ -4,7 +4,7 @@ TypeScript template for **remote MCP servers** (Streamable HTTP, OAuth 2.1) on C
 
 - **For:** developers and coding agents building an HTTP MCP server in TypeScript that signs users in with OAuth.
 - **Not for:** stdio-only local servers, non-TypeScript stacks, or if you need login, API keys or billing built in.
-- **Start** (Node 22.12+): `git clone https://github.com/mvoties/mcp-server-kit.git && cd mcp-server-kit && npm install && npm run setup && npm run dev`
+- **Start** (Node 22.12+): `git clone https://github.com/debanhq/mcp-server-kit.git && cd mcp-server-kit && npm install && npm run setup && npm run dev`
 - **No authorization server included:** this is a resource server only. Bring a third-party one: [connect it](#connect-an-authorization-server).
 - **Already written for you:** MCP transport, token verification and scopes, Host/Origin checks, example tools, tests, conformance runner, CI, deploy config.
 - **[Known limits](#known-limits):** no rate limiting; Node keeps example notes in memory; 2025-era server-pushed requests need Node session mode.
@@ -34,7 +34,8 @@ of their users.
   bound to the server's canonical URI per RFC 8707), per-tool scopes with `403
   insufficient_scope` step-up and scope hierarchy, no token passthrough.
 - **Works with any OIDC / OAuth provider** that issues JWT access tokens: Auth0, WorkOS, Clerk,
-  Keycloak, Okta, Microsoft Entra ID… See [docs/authorization.md](docs/authorization.md).
+  Keycloak, Okta… (Microsoft Entra ID v2.0 access tokens are not accepted.) See
+  [docs/authorization.md](docs/authorization.md).
 - **Security defaults**: Host and Origin validation (DNS rebinding), loopback-only binding for
   local development, request body limits, state handles bound to the authenticated user.
 - **Three example tools** with tests, to copy from:
@@ -54,7 +55,7 @@ of their users.
 Requires Node 22.12+. No account or identity provider needed for local development.
 
 ```bash
-git clone https://github.com/mvoties/mcp-server-kit.git
+git clone https://github.com/debanhq/mcp-server-kit.git
 cd mcp-server-kit
 npm install
 npm run setup        # local signing key, .env and .dev.vars; keeps what you already set
@@ -95,7 +96,9 @@ OAuth / OIDC provider that you choose.
    [Choosing an identity provider](docs/authorization.md#choosing-an-identity-provider).
 2. Set `AUTH_ISSUER` to the provider's issuer URL. Local runs read `.env` (Node) or `.dev.vars`
    (`wrangler dev`, which overrides `wrangler.jsonc`): change it there and **empty `AUTH_JWKS`**,
-   because an inline key replaces the provider's keys. Deployed Workers read `wrangler.jsonc`.
+   because an inline key replaces the provider's keys (a production server, one with a public
+   `MCP_SERVER_URL` or `NODE_ENV=production`, refuses to start with it). Deployed Workers read
+   `wrangler.jsonc`.
 3. Restart and check `http://localhost:8787/.well-known/oauth-protected-resource/mcp`:
    `authorization_servers` must show your issuer. The signing keys are discovered from the issuer
    metadata on the first request with a token (or set `AUTH_JWKS_URL`).

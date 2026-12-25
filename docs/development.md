@@ -15,9 +15,12 @@ First run: `npm install && npm run setup`.
 | `npm run typecheck`                                              | `tsc --noEmit`, TypeScript strict                                               |
 | `npm test`                                                       | Vitest unit + integration tests                                                 |
 | `npm run conformance`                                            | Official MCP conformance suite on Workers and Node (see below)                  |
-| `npm run check`                                                  | All of the above, what CI runs                                                  |
+| `npm run check`                                                  | Lint, typecheck, tests and conformance (CI runs more, see below)                |
 | `npm run build`                                                  | Node bundle in `dist/node.mjs`                                                  |
 | `npm run build:worker`                                           | Worker bundle (wrangler dry run) in `dist/worker`                               |
+
+CI also runs `npm run test:workers`, the Worker, Node and Docker builds, and a job on the minimum
+Node version (22.19.0).
 
 The dev signing key is for local use only. A production server (public `MCP_SERVER_URL` or
 `NODE_ENV=production`) refuses to start with `AUTH_JWKS` set or with a local issuer, see

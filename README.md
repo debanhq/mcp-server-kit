@@ -2,9 +2,14 @@
 
 TypeScript template for **remote MCP servers** (Streamable HTTP, OAuth 2.1) on Cloudflare Workers or Node.
 
+Needs Node 22.12+. No account or identity provider for local development.
+
+```bash
+git clone https://github.com/debanhq/mcp-server-kit.git && cd mcp-server-kit && npm install && npm run setup && npm run dev
+```
+
 - **For:** developers and coding agents building an HTTP MCP server in TypeScript that signs users in with OAuth.
 - **Not for:** stdio-only local servers, non-TypeScript stacks, or if you need login, API keys or billing built in.
-- **Start** (Node 22.12+): `git clone https://github.com/debanhq/mcp-server-kit.git && cd mcp-server-kit && npm install && npm run setup && npm run dev`
 - **No authorization server included:** this is a resource server only. Bring a third-party one: [connect it](#connect-an-authorization-server).
 - **Already written for you:** MCP transport, token verification and scopes, Host/Origin checks, example tools, tests, conformance runner, CI, deploy config.
 - **[Known limits](#known-limits):** no rate limiting; Node keeps example notes in memory; 2025-era server-pushed requests need Node session mode.

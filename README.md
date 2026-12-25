@@ -4,6 +4,8 @@
 
 TypeScript template for **remote MCP servers** (Streamable HTTP, OAuth 2.1) on Cloudflare Workers or Node.
 
+This project was previously at `mvoties/mcp-server-kit`; it moved to [`debanhq/mcp-server-kit`](https://github.com/debanhq/mcp-server-kit) in December 2026 when the company was renamed, and the maintainer is unchanged.
+
 Needs Node 22.12+. No account or identity provider for local development.
 
 ```bash

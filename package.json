@@ -1,6 +1,6 @@
 {
   "name": "mcp-server-kit",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "private": true,
   "description": "Open-source template for building, securing and deploying remote MCP servers (MCP 2026-07-28, OAuth 2.1 resource server) on Cloudflare Workers and Node.",
   "license": "MIT",
@@ -12,7 +12,7 @@
   "mcpName": "io.github.debanhq/mcp-server-kit",
   "type": "module",
   "engines": {
-    "node": ">=22.12.0"
+    "node": ">=22.19.0"
   },
   "scripts": {
     "dev": "node --env-file-if-exists=.env --import tsx --watch src/node.ts",

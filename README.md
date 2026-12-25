@@ -6,7 +6,7 @@ TypeScript template for **remote MCP servers** (Streamable HTTP, OAuth 2.1) on C
 
 This project was previously at `mvoties/mcp-server-kit`; it moved to [`debanhq/mcp-server-kit`](https://github.com/debanhq/mcp-server-kit) in December 2026 when the company was renamed, and the maintainer is unchanged.
 
-Needs Node 22.12+. No account or identity provider for local development.
+Needs Node 22.19+. No account or identity provider for local development.
 
 ```bash
 git clone https://github.com/debanhq/mcp-server-kit.git && cd mcp-server-kit && npm install && npm run setup && npm run dev
@@ -42,11 +42,14 @@ of their users.
   `resource_metadata` and `scope`, local JWT verification (signature, `iss`, `exp`, and `aud`
   bound to the server's canonical URI per RFC 8707), per-tool scopes with `403
   insufficient_scope` step-up and scope hierarchy, no token passthrough.
-- **Works with any OIDC / OAuth provider** that issues JWT access tokens: Auth0, WorkOS, Clerk,
-  Keycloak, Okta… (Microsoft Entra ID v2.0 access tokens are not accepted.) See
-  [docs/authorization.md](docs/authorization.md).
-- **Security defaults**: Host and Origin validation (DNS rebinding), loopback-only binding for
-  local development, request body limits, state handles bound to the authenticated user.
+- **Works with OIDC / OAuth providers** that issue JWT access tokens with your URL in `aud`.
+  Settings for Auth0, WorkOS, Clerk, Keycloak and Okta are in
+  [docs/authorization.md](docs/authorization.md), written from their documentation: CI tests
+  against a stub authorization server, not these providers. (Microsoft Entra ID v2.0 access
+  tokens are not accepted.)
+- **Security defaults**: Host and Origin validation (DNS rebinding; origins are matched by
+  hostname, any scheme or port), loopback-only binding for local development, request body
+  limits, state handles bound to the authenticated user.
 - **Three example tools** with tests, to copy from:
   - `convert_units`: unit conversion (pure function).
   - `get_weather`: calls an upstream HTTP API (Open-Meteo), with timeouts and cancellation.
@@ -61,7 +64,7 @@ of their users.
 
 ## Quick start
 
-Requires Node 22.12+. No account or identity provider needed for local development.
+Requires Node 22.19+. No account or identity provider needed for local development.
 
 ```bash
 git clone https://github.com/debanhq/mcp-server-kit.git
@@ -88,7 +91,8 @@ curl -s http://localhost:8787/mcp \
 
 The result contains `10 km = 6.213711922 mi`. If port 8787 is taken, `npm run dev` prints
 `EADDRINUSE` and keeps waiting instead of exiting: start it with `PORT=8788 npm run dev` (Workers:
-`npm run dev:worker -- --port 8788`) and change the port in the curl URL.
+`npm run dev:worker -- --port 8788`) and change the port in the curl URL. If you keep that port,
+also change it in `MCP_SERVER_URL` in `.env` and `.dev.vars` (the token command reads `.env`).
 
 Without a token you get `401` with a `WWW-Authenticate` header pointing to
 `/.well-known/oauth-protected-resource/mcp`, which is how MCP clients discover your
@@ -111,6 +115,9 @@ OAuth / OIDC provider that you choose.
 3. Restart and check `http://localhost:8787/.well-known/oauth-protected-resource/mcp`:
    `authorization_servers` must show your issuer. The signing keys are discovered from the issuer
    metadata on the first request with a token (or set `AUTH_JWKS_URL`).
+4. To test end to end, expose the server over https, set `MCP_SERVER_URL` to that public URL
+   (also as the audience at the provider) and add it to an MCP client. A public `MCP_SERVER_URL`
+   turns on the production checks, and dev tokens stop working once `AUTH_JWKS` is empty.
 
 ## Pro edition
 
@@ -159,7 +166,8 @@ which pass everywhere. Details: [docs/compliance.md](docs/compliance.md#t8-older
 
 ```bash
 npx wrangler login
-npx wrangler kv namespace create NOTES      # paste the id into wrangler.jsonc
+npx wrangler kv namespace create NOTES      # let Wrangler add it (binding NOTES), answer "no" to
+                                            # the remote-resource question (or paste the id yourself)
 # edit wrangler.jsonc vars: MCP_SERVER_URL (https://<your-worker>/mcp), AUTH_ISSUER, ALLOWED_ORIGINS
 npm run deploy
 ```
@@ -176,6 +184,9 @@ docker run -p 8080:8080 \
 
 Run it behind a TLS-terminating proxy or load balancer; `MCP_SERVER_URL` must be the public
 `https://` URL clients use. Without Docker: `npm run build && npm start`.
+
+To try the image locally, add `-e ALLOWED_HOSTS=localhost` or call it with
+`-H 'host: mcp.example.com'`; other `Host` headers get `403`.
 
 Full instructions, including custom domains, multiple instances and the registry, are in
 [docs/deployment.md](docs/deployment.md). Every environment variable is listed in
@@ -208,7 +219,8 @@ npm run typecheck    # tsc --noEmit (strict)
 npm test             # Vitest unit + integration
 npm run conformance  # official MCP conformance suite on Workers (wrangler dev) and Node
 npm run test:workers # token auth on Workers (wrangler dev) with the default config
-npm run check        # all of the above
+npm run check        # lint, typecheck, test and conformance
+                     # CI also runs test:workers, the builds and a minimum-Node (22.19.0) job
 ```
 
 How to add a tool, scopes and storage: [docs/adding-tools.md](docs/adding-tools.md). How each

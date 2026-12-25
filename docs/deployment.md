@@ -27,7 +27,8 @@ npm run check:worker-config   # fails until wrangler.jsonc has your own values
    npx wrangler kv namespace create NOTES
    ```
 
-   Paste the printed id into `kv_namespaces` in `wrangler.jsonc`. If you remove the notes tools,
+   Let Wrangler add it (binding `NOTES`) and answer "no" to the remote-resource question, or paste
+   the printed id into `kv_namespaces` in `wrangler.jsonc` yourself. If you remove the notes tools,
    remove the binding and `KvNotesStore` from `src/worker.ts`.
 
 2. Set the variables in `wrangler.jsonc` (`vars`): `MCP_SERVER_URL`, `AUTH_ISSUER`, optionally

@@ -69,6 +69,27 @@ jobs:
       - name: wrangler dev without AUTH_JWKS_URL + stub authorization server
         run: npm run test:workers
 
+  min-node:
+    name: Minimum Node (22.19.0)
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      WRANGLER_SEND_METRICS: "false"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          # The floor in package.json `engines`: keep the two in step.
+          node-version: 22.19.0
+          cache: npm
+      # Fails if any dependency needs a newer Node than the floor.
+      - run: npm ci --engine-strict
+      - run: npm test
+      - run: npm run conformance
+      - run: npm run test:workers
+      - run: npm run build:worker
+      - run: npm run build:node
+
   build:
     name: Build Worker, Node bundle & Docker image
     runs-on: ubuntu-latest

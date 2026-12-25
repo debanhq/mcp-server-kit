@@ -12,7 +12,7 @@ Hono 4. See `docs/compliance.md` for the spec requirements and where each is tes
 ## First-time setup
 
 ```bash
-npm ci               # Node 22.12+ (.nvmrc: 22)
+npm ci               # Node 22.19+ (.nvmrc: 22)
 npm run setup        # dev signing key + .env / .dev.vars; no account needed, safe to re-run
 npm test             # no network or credentials needed
 ```
@@ -37,11 +37,12 @@ npm test               # Vitest unit + integration
 npm run conformance    # official MCP conformance suite on Workers and Node
 npm run test:workers   # token auth on workerd with the default config (metadata discovery)
 npm run check:worker-config   # validate wrangler.jsonc (run by npm run deploy)
-npm run check          # everything CI runs
+npm run check          # lint, typecheck, test, conformance
 ```
 
-Before you finish a change, run `npm run check`. CI runs the same gates plus the Worker,
-Node and Docker builds.
+Before you finish a change, run `npm run check`. CI runs the same gates plus `npm run test:workers`,
+the Worker, Node and Docker builds, and a job on the minimum Node version (`engines` in
+`package.json`; keep `.github/workflows/ci.yml` in step with it).
 
 ## Layout
 
@@ -106,8 +107,7 @@ schemas/                     vendored MCP Registry server.json schema (do not re
 - **Conformance fixture:** `conformance/fixture.ts` mirrors the SDK's conformance server; keep its
   tool names and behaviour. `conformance/stateless-unsupported.yaml` may only shrink.
 - **Product wording:** this is developer tooling (a server template and auth infrastructure).
-  Example tools are non-generative (conversion, weather, the user's own data). Billing in the
-  Pro edition is Stripe and Polar only.
+  Example tools are non-generative (conversion, weather, the user's own data).
 - **Style:** Biome formats (2 spaces, single quotes, no semicolons, 100 cols). No `any`, no
   non-null assertions, `import type` for types, `.ts` extensions in relative imports.
 - **Tests:** pure logic → unit test; anything touching HTTP, auth or tools → integration test with
